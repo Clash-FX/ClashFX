@@ -258,6 +258,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var runAfterConfigReload: (() -> Void)?
     var isConfigUpdating = false
     private let configUpdateTransaction = ConfigUpdateTransactionCoordinator()
+    private var runtimeTransitionStatusID: UUID?
+    private var runtimeTransitionMenuItem: NSMenuItem?
     private var runtimeCoreSessionID = UUID()
     private var confirmedRuntimeProfileName: String?
     private var startupConfigurationFailure: (profile: String, reason: String)?
@@ -885,6 +887,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func prepareForTerminationCleanup() {
         isTerminating = true
+        if let closeID = activeEnhancedModeCloseID {
+            Logger.log("[Built-in Handoff] transaction=\(closeID) outcome=cancelled reason=application_quit")
+        }
+        clearRuntimeTransitionStatus()
         cancelDeferredConfigUpdate(reason: "Config update cancelled: application quit")
         invalidateProxyInteractionScope(reason: "application quit")
         enhancedModeLifecycle.invalidate()
@@ -928,6 +934,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func finishConfigUpdate(transactionID: UUID, error: ErrorString?) {
         guard configUpdateTransaction.finish(id: transactionID) else { return }
+        clearRuntimeTransitionStatus(id: transactionID)
         let completion = activeConfigUpdateCompletion
         activeConfigUpdateCompletion = nil
         isConfigUpdating = false
@@ -1036,12 +1043,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self.statusItemView.updateSize(width: statusItemLength)
             }.disposed(by: disposeBag)
 
-        let speedToolTip = NSLocalizedString(
-            "Shows traffic that passes through ClashFX's local proxy or Enhanced Mode, not total system traffic.",
-            comment: ""
-        )
-        statusItem.button?.toolTip = speedToolTip
-        statusItemView.updateSpeedToolTip(speedToolTip)
+        statusItem.button?.toolTip = trafficToolTip
+        statusItemView.updateSpeedToolTip(trafficToolTip)
 
         refreshStatusItemViewStatus()
         enhancedModeMenuItem.state = Settings.enhancedMode ? .on : .off
@@ -1049,6 +1052,40 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupMenuShortcutDisplay()
         installSubscriptionStatusMenuItemIfNeeded()
         refreshSubscriptionStatusMenuItem()
+    }
+
+    private var trafficToolTip: String {
+        NSLocalizedString(
+            "Shows traffic that passes through ClashFX's local proxy or Enhanced Mode, not total system traffic.",
+            comment: ""
+        )
+    }
+
+    private func beginRuntimeTransitionStatus(_ message: String, id: UUID) {
+        runtimeTransitionStatusID = id
+        updateRuntimeTransitionStatus(message, id: id)
+    }
+
+    private func updateRuntimeTransitionStatus(_ message: String, id: UUID) {
+        guard runtimeTransitionStatusID == id else { return }
+        if runtimeTransitionMenuItem == nil {
+            let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            statusMenu.insertItem(item, at: 0)
+            runtimeTransitionMenuItem = item
+        }
+        runtimeTransitionMenuItem?.title = message
+        runtimeTransitionMenuItem?.isHidden = false
+        statusItem.button?.toolTip = message
+        statusItemView.updateSpeedToolTip(message)
+    }
+
+    private func clearRuntimeTransitionStatus(id: UUID? = nil) {
+        guard let activeID = runtimeTransitionStatusID, id == nil || id == activeID else { return }
+        runtimeTransitionStatusID = nil
+        runtimeTransitionMenuItem?.isHidden = true
+        statusItem.button?.toolTip = trafficToolTip
+        statusItemView.updateSpeedToolTip(trafficToolTip)
     }
 
     private func setupMenuShortcutDisplay() {
@@ -1902,6 +1939,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         isConfigUpdating = true
         clashPauseCallbacks()
         let transactionID = configUpdateTransaction.begin()
+        beginRuntimeTransitionStatus(NSLocalizedString("Reloading configuration…", comment: ""), id: transactionID)
         let lifecycleGeneration = enhancedModeGeneration
         let selectionGeneration = proxySelectionGeneration
         let selectedConfig = ConfigManager.selectConfigName
@@ -1931,6 +1969,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self.finishConfigUpdate(transactionID: transactionID, error: portError)
                 return
             }
+            if !ConfigManager.shared.isRunning {
+                self.updateRuntimeTransitionStatus(NSLocalizedString("Restoring local core…", comment: ""), id: transactionID)
+            }
             let startupError = self.startProxy()
             guard ConfigManager.shared.isRunning else {
                 self.finishConfigUpdate(transactionID: transactionID,
@@ -1944,7 +1985,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let portHandoffDeadline, !ConfigManager.shared.isRunning {
             waitForBuiltInProxyPort(deadline: portHandoffDeadline, useStartupOverrides: true,
-                                   isCurrent: canStartCore, completion: startUpdate)
+                                   isCurrent: canStartCore, progressID: transactionID, completion: startUpdate)
         } else {
             startUpdate(nil)
         }
@@ -1955,6 +1996,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                                             portHandoffDeadline: TimeInterval?, handoffIsCurrent: (() -> Bool)?) {
         let reloadRuntimeScope = runtimeConfigurationScope
         var validatedBaselineID: UUID?
+        updateRuntimeTransitionStatus(NSLocalizedString("Reloading configuration…", comment: ""), id: transactionID)
 
         ClashProxy.cleanCache()
 
@@ -1977,6 +2019,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     self.restoreVerifiedRuntimeBaselineIfAvailable(scope: reloadRuntimeScope, receiptID: validatedBaselineID)
                 }
                 Logger.log("[Runtime Configuration] stage=reload_failed transaction=\(transactionID) reason=\(RuntimeConfigApplyDiagnostics.sanitize(err))", level: .error)
+                self.clearRuntimeTransitionStatus(id: transactionID)
                 if showError { UpdateConfigAction.showError(text: err, configName: config) }
                 MenuItemFactory.recreateProxyMenuItems()
                 self.finishConfigUpdate(transactionID: transactionID, error: err)
@@ -1988,7 +2031,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         requestConfigUpdateApplyingRuntimePatch(configName: config,
                                                 portHandoffDeadline: portHandoffDeadline, handoffIsCurrent: handoffIsCurrent,
-                                                baselineState: { validatedBaselineID = $0 }, callback: reloadCallback)
+                                                baselineState: { validatedBaselineID = $0 }, progressID: transactionID,
+                                                callback: reloadCallback)
     }
 
     private func finishReloadAfterConfigReadback(transactionID: UUID, showNotification: Bool) {
@@ -2058,7 +2102,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func requestConfigUpdateApplyingRuntimePatch(configName: String,
                                                          portHandoffDeadline: TimeInterval? = nil,
                                                          handoffIsCurrent: (() -> Bool)? = nil,
-                                                         baselineState: ((UUID?) -> Void)? = nil, callback: @escaping ((ErrorString?) -> Void)) {
+                                                         baselineState: ((UUID?) -> Void)? = nil, progressID: UUID? = nil,
+                                                         callback: @escaping ((ErrorString?) -> Void)) {
         let generation = proxySelectionGeneration
         var selectedConfig = ConfigManager.selectConfigName
         let scope = runtimeConfigurationScope
@@ -2151,6 +2196,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                             guard isCurrent() else { cleanup(); finish("Config update scope changed"); return }
                             self.applyRuntimeConfiguration(path: candidatePath, profile: configName, isCurrent: isCurrent,
                                                            portHandoffDeadline: portHandoffDeadline, baselineState: baselineState,
+                                                           progressID: progressID,
                                                            onVerifiedRollbackProfile: { selectedConfig = $0 }) { error in
                                 cleanup()
                                 finish(error)
@@ -2403,6 +2449,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func applyRuntimeConfiguration(path: String, profile: String, isCurrent: @escaping () -> Bool,
                                            portHandoffDeadline: TimeInterval? = nil,
                                            baselineState: ((UUID?) -> Void)? = nil,
+                                           progressID: UUID? = nil,
                                            onVerifiedRollbackProfile: ((String) -> Void)? = nil,
                                            completion: @escaping (String?) -> Void) {
         let scope = runtimeConfigurationScope
@@ -2496,7 +2543,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                                     self.saveConfirmedEnhancedPortPreference()
                                 }
                                 self.isCoreConfigSnapshotVerified = true
-                                Logger.log("[Runtime Configuration] stage=verified baseline_kind=profile receipt=\(receipt.id)")
+                                Logger.log("[Runtime Configuration] stage=verified baseline_kind=profile receipt=\(receipt.id) data_plane=\(receipt.dataPlane)")
                                 completion(nil)
                             case let .rolledBack(receipt, reason):
                                 guard current() else { completion("Configuration transaction was cancelled"); return }
@@ -2533,7 +2580,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                             current() && self.runtimeConfigTransactions.confirmed?.id == baselineID
                         }
                         self.waitForBuiltInProfilePorts(in: candidate, baseline: confirmedRoot, deadline: portHandoffDeadline,
-                                                        isCurrent: baselineIsCurrent, completion: submit)
+                                                        isCurrent: baselineIsCurrent, progressID: progressID, completion: submit)
                     }
                 }
             }
@@ -4282,7 +4329,7 @@ extension AppDelegate {
         if newState {
             enableEnhancedMode(completion: completion)
         } else {
-            disableEnhancedMode(completion: completion)
+            disableEnhancedMode(persistDisabledWhenStopped: true, completion: completion)
         }
     }
 
@@ -4378,7 +4425,7 @@ extension AppDelegate {
         }
 
         enhancedModeMenuItem.isEnabled = false
-        disableEnhancedMode { [weak self] generation, error in
+        disableEnhancedMode(persistDisabledWhenStopped: true) { [weak self] generation, error in
             guard let self = self,
                   EnhancedModeLifecyclePolicy.shouldApplyLifecycleCompletion(
                       generation: generation,
@@ -5072,6 +5119,11 @@ extension AppDelegate {
         } else {
             generation = enhancedModeLifecycle.beginLaunch()
         }
+        let progressID = UUID()
+        let progressText = restoreGeneration == nil
+            ? NSLocalizedString("Starting Enhanced Mode…", comment: "")
+            : NSLocalizedString("Restoring Enhanced Mode…", comment: "")
+        beginRuntimeTransitionStatus(progressText, id: progressID)
         isEnhancedModeRuntimeRecoveryPending = false
         let completionGate = EnhancedModeCompletionGate()
         let finish: (String?) -> Void = { [weak self] error in
@@ -5081,6 +5133,7 @@ extension AppDelegate {
                     completion(generation, error)
                     return
                 }
+                self.clearRuntimeTransitionStatus(id: progressID)
                 if self.enhancedModeGeneration == generation {
                     self.activeEnhancedModeLaunchCompletion = nil
                     if let launchID = self.activeEnhancedModeLaunchID, error != nil {
@@ -6621,12 +6674,16 @@ extension AppDelegate {
         }.resume()
     }
 
-    private func disableEnhancedMode(completion: @escaping (UInt64, String?) -> Void) {
+    private func disableEnhancedMode(
+        persistDisabledWhenStopped: Bool = false,
+        completion: @escaping (UInt64, String?) -> Void
+    ) {
         cancelActiveSpeedTest(reason: "core transition", refreshMenu: false)
         let closeToken = enhancedModeLifecycle.beginClose()
         isWakeEnhancedModeRestarting = false
         let generation = closeToken.generation
         let transactionID = closeToken.id
+        beginRuntimeTransitionStatus(NSLocalizedString("Stopping Enhanced Mode…", comment: ""), id: transactionID)
         let timeline = HandoffTimeline(transactionID: "\(transactionID)") {
             Logger.log("[Built-in Handoff] \($0)")
         }
@@ -6634,7 +6691,9 @@ extension AppDelegate {
         let completionGate = EnhancedModeCompletionGate()
         let finish: (String?) -> Void = { error in
             guard completionGate.claim() else { return }
+            timeline.mark("close_end", detail: error == nil ? "outcome=complete" : "outcome=failed")
             DispatchQueue.main.async {
+                self.clearRuntimeTransitionStatus(id: transactionID)
                 self.enhancedModeLifecycle.finishClose(id: transactionID)
                 completion(generation, error)
             }
@@ -6667,7 +6726,15 @@ extension AppDelegate {
                 clashPauseCallbacks()
                 ConfigManager.shared.isEnhancedModeActive = false
                 ConfigManager.shared.isRunning = false
+                // A restart during the port wait should resume Local after an
+                // explicit close. Internal stop-and-start operations keep
+                // their previous preference.
+                if persistDisabledWhenStopped {
+                    Settings.enhancedMode = false
+                    self.enhancedModeMenuItem.state = .mixed
+                }
                 self.refreshStatusItemViewStatus()
+                self.updateRuntimeTransitionStatus(NSLocalizedString("Restoring local core…", comment: ""), id: transactionID)
                 // A failed earlier close may have left a live embedded staging
                 // listener. Close our own core before checking configured ports;
                 // run() then reopens its cache and preserves custom startup options.
@@ -6675,7 +6742,7 @@ extension AppDelegate {
                 let portHandoffDeadline = ProcessInfo.processInfo.systemUptime + RuntimePortHandoffWaiter.defaultTimeout
                 timeline.mark("port_wait_begin")
                 self.waitForBuiltInProxyPort(deadline: portHandoffDeadline, useStartupOverrides: true,
-                                             isCurrent: isCurrent) { portError in
+                                             isCurrent: isCurrent, progressID: transactionID) { portError in
                     timeline.mark("port_wait_end", detail: portError == nil ? "outcome=ready" : "outcome=failed")
                     guard isCurrent() else {
                         finish("Enhanced Mode close cancelled: lifecycle changed")
@@ -6696,7 +6763,7 @@ extension AppDelegate {
                         return
                     }
                     self.completeBuiltInProfileHandoff(portHandoffDeadline: portHandoffDeadline,
-                                                       isCurrent: isCurrent, completion: finish)
+                                                       isCurrent: isCurrent, progressID: transactionID, completion: finish)
                 }
                 return
             }
@@ -6734,6 +6801,7 @@ extension AppDelegate {
     private func completeBuiltInProfileHandoff(
         portHandoffDeadline: TimeInterval? = nil,
         isCurrent: @escaping () -> Bool,
+        progressID: UUID,
         completion: @escaping (String?) -> Void
     ) {
         let selectedConfig = ConfigManager.selectConfigName
@@ -6754,10 +6822,11 @@ extension AppDelegate {
             completion("Built-in profile handoff cancelled: lifecycle changed")
             return
         }
+        updateRuntimeTransitionStatus(NSLocalizedString("Restoring and verifying local configuration…", comment: ""), id: progressID)
         Logger.log("[Built-in Handoff] stage=profile_apply session=\(session) baseline_kind=\(RuntimeConfigBaselineKind(confirmedProfile: confirmedRuntimeProfileName).rawValue)")
         requestConfigUpdateApplyingRuntimePatch(configName: selectedConfig,
                                                portHandoffDeadline: portHandoffDeadline, handoffIsCurrent: scopeIsCurrent,
-                                               baselineState: { validatedBaselineID = $0 }) { [weak self] error in
+                                               baselineState: { validatedBaselineID = $0 }, progressID: progressID) { [weak self] error in
             guard let self, scopeIsCurrent() else {
                 completion("Built-in profile handoff cancelled: lifecycle changed")
                 return
@@ -7158,6 +7227,7 @@ extension AppDelegate {
         deadline: TimeInterval = ProcessInfo.processInfo.systemUptime + RuntimePortHandoffWaiter.defaultTimeout,
         useStartupOverrides: Bool = false,
         isCurrent: @escaping () -> Bool,
+        progressID: UUID? = nil,
         completion: @escaping (String?) -> Void
     ) {
         let checkpoint = builtInRecoveryCheckpoint
@@ -7184,7 +7254,7 @@ extension AppDelegate {
             let requested = RuntimePortHandoffWaiter.sortedEndpoints(endpoints)
             DispatchQueue.main.async {
                 self.waitForRuntimeProxyPorts(requested, stage: "bootstrap_checkpoint", deadline: deadline,
-                                              isCurrent: current, completion: completion)
+                                              isCurrent: current, progressID: progressID, completion: completion)
             }
         }
     }
@@ -7194,13 +7264,14 @@ extension AppDelegate {
         baseline: [String: Any]?,
         deadline: TimeInterval,
         isCurrent: @escaping () -> Bool,
+        progressID: UUID? = nil,
         completion: @escaping (String?) -> Void
     ) {
         DispatchQueue.global(qos: .utility).async {
             let endpoints = RuntimePortHandoffWaiter.endpoints(in: candidate, excluding: baseline)
             DispatchQueue.main.async {
                 self.waitForRuntimeProxyPorts(endpoints, stage: "selected_profile", deadline: deadline,
-                                              isCurrent: isCurrent, completion: completion)
+                                              isCurrent: isCurrent, progressID: progressID, completion: completion)
             }
         }
     }
@@ -7210,19 +7281,29 @@ extension AppDelegate {
         stage: String,
         deadline: TimeInterval,
         isCurrent: @escaping () -> Bool,
+        progressID: UUID? = nil,
         completion: @escaping (String?) -> Void
     ) {
         let labels = Set(endpoints.map { "\($0.port)/\($0.transport.rawValue)" }).sorted().joined(separator: ",")
         let started = ProcessInfo.processInfo.systemUptime
+        let previousStatus = runtimeTransitionMenuItem?.title
         RuntimePortHandoffWaiter.wait(for: endpoints, deadline: deadline, isCurrent: isCurrent,
             onWaiting: { ports in
                 Logger.log("[Port Handoff] stage=\(stage) outcome=waiting ports=\(ports) requested=\(labels)", level: .warning)
+                if let progressID {
+                    let portList = ports.map(String.init).joined(separator: ", ")
+                    let message = String(format: NSLocalizedString("Waiting for proxy ports %@ to become available…", comment: ""), portList)
+                    self.updateRuntimeTransitionStatus(message, id: progressID)
+                }
             }) { error in
                 let elapsed = Int((ProcessInfo.processInfo.systemUptime - started) * 1_000)
                 if let error {
                     Logger.log("[Port Handoff] stage=\(stage) outcome=failed elapsed_ms=\(elapsed) reason=\(RuntimeConfigApplyDiagnostics.sanitize(error))", level: .error)
                 } else {
                     Logger.log("[Port Handoff] stage=\(stage) outcome=bind_ready elapsed_ms=\(elapsed) requested=\(labels)")
+                    if let progressID, let previousStatus {
+                        self.updateRuntimeTransitionStatus(previousStatus, id: progressID)
+                    }
                 }
                 completion(error)
             }
@@ -8396,6 +8477,7 @@ extension AppDelegate {
             captureBuiltInRecoveryCheckpoint()
         }
         isRestarting = true
+        clearRuntimeTransitionStatus()
         cancelDeferredConfigUpdate(reason: "Config update cancelled: application restart")
         invalidateProxyInteractionScope(reason: "application restart")
         let path = Bundle.main.bundlePath

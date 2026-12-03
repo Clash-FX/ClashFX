@@ -168,9 +168,23 @@ enum ProfileApplyOutcome {
     case error(String)
 }
 
+final class StatusMenuFixture { var title = "Restoring local core…" }
+final class PortProgressFixture {
+    var runtimeTransitionMenuItem: StatusMenuFixture? = StatusMenuFixture()
+    var messages = [String]()
+    func updateRuntimeTransitionStatus(_ message: String, id: UUID) {
+        messages.append(message)
+        runtimeTransitionMenuItem?.title = message
+    }
+    // EXTRACTED_RUNTIME_PORT_WAIT
+}
+
 final class AppDelegateFixture {
     // Diagnostic-only in production (reads the port owner); not part of the handoff contract.
     static func logPortConflictOwner(_ error: String) {}
+    func beginRuntimeTransitionStatus(_ message: String, id: UUID) {}
+    func updateRuntimeTransitionStatus(_ message: String, id: UUID) {}
+    func clearRuntimeTransitionStatus(id: UUID? = nil) {}
     var ownsRuntimeControl = true
     var isEnhancedModeTransitionInProgress = false
     var isConfigUpdating = false
@@ -204,6 +218,8 @@ final class AppDelegateFixture {
 
     var enhancedModeMenuItem = MenuFixture()
     var bootstrapPortWaitError: String?
+    var deferBootstrapPortWait = false
+    var pendingBootstrapPortWait: ((String?) -> Void)?
     var bootstrapWaitUsesStartupOverrides = false
     var bootstrapPortDeadline: TimeInterval?
     var observedProfilePortDeadline: TimeInterval?
@@ -276,10 +292,17 @@ final class AppDelegateFixture {
     func waitForBuiltInProxyPort(deadline: TimeInterval,
                                  useStartupOverrides: Bool = false,
                                  isCurrent: @escaping () -> Bool,
+                                 progressID: UUID? = nil,
                                  completion: @escaping (String?) -> Void) {
         bootstrapWaitUsesStartupOverrides = useStartupOverrides
         bootstrapPortDeadline = deadline
-        completion(bootstrapPortWaitError)
+        if deferBootstrapPortWait {
+            pendingBootstrapPortWait = { error in
+                completion(isCurrent() ? error : "Port handoff cancelled")
+            }
+        } else {
+            completion(bootstrapPortWaitError)
+        }
     }
 
     func startProxy() -> String? {
@@ -308,6 +331,7 @@ final class AppDelegateFixture {
         stage: String,
         deadline: TimeInterval,
         isCurrent: @escaping () -> Bool,
+        progressID: UUID? = nil,
         completion: @escaping (String?) -> Void
     ) {
         observedProfileEndpoints = endpoints
@@ -327,6 +351,7 @@ final class AppDelegateFixture {
         portHandoffDeadline: TimeInterval? = nil,
         handoffIsCurrent: (() -> Bool)? = nil,
         baselineState: ((UUID?) -> Void)? = nil,
+        progressID: UUID? = nil,
         callback: @escaping (String?) -> Void
     ) {
         profileApplyCallCount += 1
@@ -519,7 +544,7 @@ do {
     clashPauseCallbacks()
     var result: String?
     var completed = false
-    app.completeBuiltInProfileHandoff(isCurrent: { true }) { result = $0; completed = true }
+    app.completeBuiltInProfileHandoff(isCurrent: { true }, progressID: UUID()) { result = $0; completed = true }
     check(completed, "unknown profile callback did not settle")
     check(app.fenceCount == 1 && !ConfigManager.shared.isRunning,
           "uncertain runtime state was not fenced")
@@ -548,7 +573,7 @@ do {
     clashPauseCallbacks()
     var result: String?
     var completed = false
-    app.completeBuiltInProfileHandoff(isCurrent: { true }) { result = $0; completed = true }
+    app.completeBuiltInProfileHandoff(isCurrent: { true }, progressID: UUID()) { result = $0; completed = true }
     check(completed && result == "candidate was rejected", "verified rollback did not preserve the original apply error")
     check(app.baselineRestoreCount == 1 && app.isCoreConfigSnapshotVerified,
           "validated baseline receipt did not restore verified snapshot state")
@@ -572,7 +597,7 @@ do {
     app.profileApplyOutcomes = [.error("candidate was rejected before apply")]
     clashPauseCallbacks()
     var completed = false
-    app.completeBuiltInProfileHandoff(isCurrent: { true }) { _ in completed = true }
+    app.completeBuiltInProfileHandoff(isCurrent: { true }, progressID: UUID()) { _ in completed = true }
     check(completed, "unvalidated rejection callback did not settle")
     check(app.baselineRestoreCount == 0 && app.verifiedSnapshotPromotionCount == 0 &&
           !app.isCoreConfigSnapshotVerified,
@@ -591,7 +616,7 @@ do {
     app.profileApplyOutcomes = [.fullProfile("DIRECT")]
     clashPauseCallbacks()
     var result: String? = "pending"
-    app.completeBuiltInProfileHandoff(isCurrent: { true }) { result = $0 }
+    app.completeBuiltInProfileHandoff(isCurrent: { true }, progressID: UUID()) { result = $0 }
     check(result == nil && app.confirmedRuntimeProfileName == "DIRECT",
           "explicitly verified DIRECT profile was rejected as bootstrap state")
     check(app.fenceCount == 0 && !callbacksPaused && callbackResumeCount == 1,
@@ -685,7 +710,7 @@ do {
     clashPauseCallbacks()
     var result: String?
     app.completeBuiltInProfileHandoff(portHandoffDeadline: ProcessInfo.processInfo.systemUptime + 2,
-                                     isCurrent: { true }) { result = $0 }
+                                     isCurrent: { true }, progressID: UUID()) { result = $0 }
     wait({ app.pendingProfilePortWait != nil }, "profile port wait was not reached before session change")
     app.runtimeCoreSessionID = UUID()
     app.finishProfilePortWait()
@@ -738,7 +763,7 @@ for axis in ["session", "interaction", "remote", "context", "ownership", "lifecy
     app.profileApplyDeferred = true
     clashPauseCallbacks()
     var result: String?
-    app.completeBuiltInProfileHandoff(isCurrent: { app.isCurrentForHarness }) { result = $0 }
+    app.completeBuiltInProfileHandoff(isCurrent: { app.isCurrentForHarness }, progressID: UUID()) { result = $0 }
     check(app.profileApplyCallCount == 1 && app.pendingProfileApply != nil,
           "deferred handoff did not retain its in-flight callback")
     switch axis {
@@ -767,7 +792,7 @@ do {
     app.ownsRuntimeControl = false
     clashPauseCallbacks()
     var result: String?
-    app.completeBuiltInProfileHandoff(isCurrent: { true }) { result = $0 }
+    app.completeBuiltInProfileHandoff(isCurrent: { true }, progressID: UUID()) { result = $0 }
     check(app.profileApplyCallCount == 0 && result?.contains("handoff cancelled") == true,
           "stale ownership scheduled a profile mutation")
 }
@@ -830,6 +855,33 @@ do {
 }
 print("PASS: unconfirmed external stop never resumes the built-in core")
 
+// A restart during the port wait must honor an explicit close, while a
+// temporary internal close (for example to refresh TUN settings) must not.
+for manual in [true, false] {
+    resetHarness()
+    let app = AppDelegateFixture()
+    app.deferBootstrapPortWait = true
+    if manual {
+        app.actionToggleEnhancedMode(nil)
+    } else {
+        app.disableEnhancedMode { _, _ in }
+    }
+    wait({ app.pendingBootstrapPortWait != nil }, "external stop did not reach the port wait")
+    check(!ConfigManager.shared.isEnhancedModeActive && !ConfigManager.shared.isRunning,
+          "test did not reach the stopped-core state")
+    check(Settings.enhancedMode == !manual,
+          "port wait did not preserve the correct restart preference")
+    if manual {
+        check(app.enhancedModeMenuItem.state == .mixed, "menu represented the stopped core as active")
+    }
+    app.isTerminating = true
+    app.pendingBootstrapPortWait?(nil)
+    wait({ app.enhancedModeLifecycle.closeID == nil }, "cancelled port wait did not settle")
+    check(Settings.enhancedMode == !manual && app.startProxyCallCount == 0,
+          "quit during port wait changed the preference or resumed the core")
+}
+print("PASS: explicit close persists across a cancelled port wait; an internal close preserves Enhanced Mode")
+
 // Claude lock or an explicit enhanced-mode preference routes a stopped-core retry
 // to enhanced startup. It must not resume the built-in staging core or show lock UI.
 for retryReason in ["claude-lock", "enhanced-preference"] {
@@ -853,7 +905,44 @@ for retryReason in ["claude-lock", "enhanced-preference"] {
 }
 print("PASS: Claude-locked and enhanced-preference retries route directly to enhanced startup")
 
-print("PASS: isolated built-in handoff, close, and retry scenarios used in-memory substitutes only")
+do {
+    let socketFD = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
+    check(socketFD >= 0, "could not allocate ephemeral test socket")
+    var address = sockaddr_in()
+    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_port = 0
+    address.sin_addr.s_addr = in_addr_t(INADDR_LOOPBACK).bigEndian
+    let bound = withUnsafePointer(to: &address) { pointer in
+        pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            bind(socketFD, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+        }
+    }
+    check(bound == 0 && listen(socketFD, 1) == 0, "could not bind ephemeral test socket")
+    var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+    let named = withUnsafeMutablePointer(to: &address) { pointer in
+        pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(socketFD, $0, &size) }
+    }
+    check(named == 0, "could not read ephemeral test port")
+    let port = Int(UInt16(bigEndian: address.sin_port))
+    let fixture = PortProgressFixture()
+    let id = UUID()
+    var completed = false
+    var result: String?
+    fixture.waitForRuntimeProxyPorts([.init(host: "127.0.0.1", port: port)], stage: "fixture",
+                                    deadline: ProcessInfo.processInfo.systemUptime + 3,
+                                    isCurrent: { true }, progressID: id) { result = $0; completed = true }
+    let limit = Date(timeIntervalSinceNow: 2)
+    while fixture.messages.isEmpty && Date() < limit { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
+    check(fixture.messages.first?.contains(String(port)) == true, "busy wait did not publish the actual port")
+    close(socketFD)
+    while !completed && Date() < limit { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
+    check(completed && result == nil, "released port did not complete")
+    check(fixture.runtimeTransitionMenuItem?.title == "Restoring local core…", "success did not restore previous status")
+    print("PASS: busy ephemeral port publishes progress and success restores prior status")
+}
+
+print("PASS: isolated built-in handoff, close, and retry scenarios completed")
 '''
 
 
@@ -866,6 +955,7 @@ def main():
     disable = extract(delegate, "    private func disableEnhancedMode(")
     handoff = extract(delegate, "    private func completeBuiltInProfileHandoff(")
     profile_port_wait = extract(delegate, "    private func waitForBuiltInProfilePorts(")
+    runtime_port_wait = extract(delegate, "    private func waitForRuntimeProxyPorts(")
     toggle = extract(delegate, "    @IBAction func actionToggleEnhancedMode(")
     request = extract(delegate, "    private func requestConfigUpdateApplyingRuntimePatch(")
     apply = extract(delegate, "    private func applyRuntimeConfiguration(")
@@ -900,8 +990,8 @@ def main():
     elif args.negative_control == "omit-profile-wait":
         submit_gate = replace_once(
             submit_gate,
-            "isCurrent: baselineIsCurrent, completion: submit)",
-            "isCurrent: baselineIsCurrent, completion: { _ in })\n                        submit(nil)",
+            "isCurrent: baselineIsCurrent, progressID: progressID, completion: submit)",
+            "isCurrent: baselineIsCurrent, progressID: progressID, completion: { _ in })\n                        submit(nil)",
             "profile port wait before submit",
         )
         expected_negative_failure = "busy profile port allowed mutation before release"
@@ -910,6 +1000,7 @@ def main():
         PRELUDE.replace("// EXTRACTED_DISABLE", disable)
         .replace("// EXTRACTED_HANDOFF", handoff)
         .replace("// EXTRACTED_PROFILE_PORT_WAIT", profile_port_wait)
+        .replace("// EXTRACTED_RUNTIME_PORT_WAIT", runtime_port_wait)
         .replace("// EXTRACTED_PROFILE_SUBMIT_GATE", submit_gate)
         .replace("// EXTRACTED_TOGGLE", toggle)
         + TESTS

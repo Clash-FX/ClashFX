@@ -241,6 +241,7 @@ def main() -> None:
     with (directory / "compile.log").open("w") as log:
         subprocess.run(["swiftc", "-import-objc-header", str(bridge / "goClash.h"), "-I", str(bridge),
                         str(sources / "RuntimeConfigTransactionController.swift"), str(sources / "RuntimeConfigValidationRunner.swift"),
+                        str(sources / "RuntimeConfigApplyDiagnostics.swift"),
                         str(sources / "RuntimeConfigReadbackPolicy.swift"), str(swift), str(bridge / "goClash.a"),
                         "-framework", "Foundation", "-lresolv", "-o", str(executable)], stdout=log, stderr=subprocess.STDOUT, check=True)
     env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home), SAFE_PATHS=str(directory))

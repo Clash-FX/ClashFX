@@ -122,6 +122,9 @@ enum ProxyGroupSelectionController { static var isAnyOperationInProgress = false
 struct BaselineReceipt { let id = UUID() }
 struct FixtureTransactions { var confirmed: BaselineReceipt? = BaselineReceipt() }
 final class StartupFixture {
+    func beginRuntimeTransitionStatus(_ message: String, id: UUID) {}
+    func updateRuntimeTransitionStatus(_ message: String, id: UUID) {}
+    func clearRuntimeTransitionStatus(id: UUID? = nil) {}
     static var shared = StartupFixture()
     var canSwitchProxyControlScope = true
     var didCompleteStaleEnhancedCoreCleanup = true
@@ -203,13 +206,13 @@ final class StartupFixture {
         return nil
     }
     func waitForBuiltInProxyPort(deadline: TimeInterval, useStartupOverrides: Bool, isCurrent: @escaping () -> Bool,
-                                 completion: @escaping (String?) -> Void) {
+                                 progressID: UUID? = nil, completion: @escaping (String?) -> Void) {
         check(useStartupOverrides, "cold start did not use the effective bootstrap overrides")
         bootstrapDeadline = deadline
         pendingBootstrapWait = { error in completion(isCurrent() ? error : "Bootstrap handoff cancelled") }
     }
     func waitForRuntimeProxyPorts(_ endpoints: [RuntimePortHandoffWaiter.Endpoint], stage: String, deadline: TimeInterval,
-                                  isCurrent: @escaping () -> Bool, completion: @escaping (String?) -> Void) {
+                                  isCurrent: @escaping () -> Bool, progressID: UUID? = nil, completion: @escaping (String?) -> Void) {
         check(stage == "selected_profile", "cold start selected the wrong wait stage")
         observedProfileEndpoints = endpoints
         profileDeadline = deadline
@@ -217,7 +220,7 @@ final class StartupFixture {
     }
     func requestConfigUpdateApplyingRuntimePatch(configName: String, portHandoffDeadline: TimeInterval? = nil,
                                                  handoffIsCurrent: (() -> Bool)? = nil, baselineState: ((UUID?) -> Void)? = nil,
-                                                 callback: @escaping (String?) -> Void) {
+                                                 progressID: UUID? = nil, callback: @escaping (String?) -> Void) {
         let confirmedRoot: [String: Any]? = ["mixed-port": 7088]
         let candidate: [String: Any] = ["port": 7890, "socks-port": 7891]
         let baselineID = runtimeConfigTransactions.confirmed?.id
