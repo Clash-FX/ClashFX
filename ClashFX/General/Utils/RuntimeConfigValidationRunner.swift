@@ -511,6 +511,9 @@ private final class ValidationSession {
     }
 
     private static func describeFailure(exitCode: Int32, output: String) -> String {
+        if let detail = structuredReferenceFailure(in: output) {
+            return RuntimeConfigApplyDiagnostics.sanitize(detail)
+        }
         let normalized = output.lowercased()
         if normalized.contains("unsupported_tun_stack_build") {
             return "The bundled core lacks gVisor support. Rebuild it with with_gvisor before enabling this TUN stack."
@@ -532,6 +535,34 @@ private final class ValidationSession {
             return "A configured listener address or port is unavailable."
         }
         return "Configuration validation failed (exit code \(exitCode))."
+    }
+
+    // Core errors can contain whole rules, names, URLs, and credentials. Only
+    // report the recognized error class and numeric configuration index.
+    private static func structuredReferenceFailure(in output: String) -> String? {
+        let patterns: [(String, String)] = [
+            (#"^Parse config error: proxy group\[([0-9]{1,9})\]: [^\r\n]*: '[^\r\n]*' not found$"#,
+             "Proxy group at index %@ references a missing proxy or provider."),
+            (#"^Parse config error: rules\[([0-9]{1,9})\] \[[^\r\n]*\] error: proxy \[[^\r\n]*\] not found$"#,
+             "Rule at index %@ references a missing proxy or proxy group."),
+            (#"^Parse config error: rules\[([0-9]{1,9})\] \[[^\r\n]*\] error: sub-rule \[[^\r\n]*\] not found$"#,
+             "Rule at index %@ references a missing sub-rule."),
+            (#"^Parse config error: rules\[([0-9]{1,9})\] \[[^\r\n]*\] error: rule set \[[^\r\n]*\] not found$"#,
+             "Rule at index %@ references a missing rule set.")
+        ]
+        let expressions = patterns.compactMap { pattern, message -> (NSRegularExpression, String)? in
+            guard let expression = try? NSRegularExpression(pattern: pattern) else { return nil }
+            return (expression, message)
+        }
+        for line in output.components(separatedBy: .newlines) where line.hasPrefix("Parse config error: ") {
+            let source = line as NSString
+            for (expression, message) in expressions {
+                guard let match = expression.firstMatch(in: line, range: NSRange(location: 0, length: source.length)),
+                      match.numberOfRanges == 2 else { continue }
+                return String(format: message, source.substring(with: match.range(at: 1)))
+            }
+        }
+        return nil
     }
 }
 

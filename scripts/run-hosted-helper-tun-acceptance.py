@@ -664,6 +664,7 @@ class AcceptanceHarness:
             ROOT / "ClashFX" / "General" / "Utils" / "RuntimeConfigTransactionController.swift",
             ROOT / "ClashFX" / "General" / "Utils" / "RuntimeConfigReadbackPolicy.swift",
             ROOT / "ClashFX" / "General" / "Utils" / "RuntimeConfigValidationRunner.swift",
+            ROOT / "ClashFX" / "General" / "Utils" / "RuntimeConfigApplyDiagnostics.swift",
             ROOT / "ClashFX" / "General" / "Managers" / "TunDNSTransactionController.swift",
             ROOT / "ClashFX" / "General" / "Managers" / "StartupProxyRecoveryPolicy.swift",
             ROOT / "ClashFX" / "General" / "Utils" / "ManagedOperationSettlement.swift",

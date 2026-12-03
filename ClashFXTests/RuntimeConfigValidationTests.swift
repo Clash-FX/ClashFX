@@ -308,6 +308,30 @@ final class RuntimeConfigValidationTests: XCTestCase {
         XCTAssertFalse(result?.contains("node-secret") == true)
     }
 
+    func testStructuredMissingReferencesAreUsefulWithoutExposingCoreOutput() throws {
+        let root = try makeTemporaryDirectory()
+        let resources = root.appendingPathComponent("resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: false)
+        let config = root.appendingPathComponent("config.yaml")
+        try Data("rules: []".utf8).write(to: config)
+        // Shapes copied from the bundled core's output; the group name precedes the missing reference.
+        let cases: [(String, String)] = [
+            ("Parse config error: proxy group[2]: secret-group: 'node-secret' not found", "Proxy group at index 2"),
+            ("Parse config error: rules[3] [DOMAIN,secret.example,node-secret] error: proxy [node-secret] not found", "Rule at index 3 references a missing proxy or proxy group."),
+            ("Parse config error: rules[4] [SUB-RULE,secret,node-secret] error: sub-rule [node-secret] not found", "Rule at index 4 references a missing sub-rule."),
+            ("Parse config error: rules[5] [RULE-SET,secret,node-secret] error: rule set [node-secret] not found", "Rule at index 5 references a missing rule set.")
+        ]
+        for (message, expected) in cases {
+            let script = try makeScript(in: root, body: "printf '%s\\n' \"\(message)\" >&2; exit 1")
+            let result = validate(binary: script, resources: resources, config: config, timeout: 3)
+            XCTAssertTrue(result?.contains(expected) == true, "Unexpected result: \(String(describing: result))")
+            XCTAssertFalse(result?.contains("secret") == true)
+        }
+        let opaque = try makeScript(in: root, body: "printf 'Parse config error: node-secret-must-not-escape\\n' >&2; exit 1")
+        XCTAssertEqual(validate(binary: opaque, resources: resources, config: config, timeout: 3),
+                       "Configuration validation failed (exit code 1).")
+    }
+
     func testMissingExecutableReturnsFailure() throws {
         let root = try makeTemporaryDirectory()
         let resources = root.appendingPathComponent("resources", isDirectory: true)
