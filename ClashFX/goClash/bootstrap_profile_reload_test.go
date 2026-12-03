@@ -214,6 +214,52 @@ func TestBootstrapProfileReloadMinimalMixedToHTTPAndSocksFirstApply(t *testing.T
 	}
 }
 
+// Issue #290: the bootstrap config turns a profile's "port" into "mixed-port",
+// so applying the profile moves that same port to another listener type.
+func TestBootstrapProfileReloadReusesMixedPortForAnotherListenerType(t *testing.T) {
+	for _, key := range []string{"port", "socks-port"} {
+		t.Run(key, func(t *testing.T) {
+			ports := startBootstrapForProfileReload(t)
+			profile := fmt.Sprintf("%s: %d\nmixed-port: 0\nallow-lan: false\nbind-address: 127.0.0.1\nexternal-controller: %s\ndns: {enable: false}\ntun: {enable: false}\nrules: [\"MATCH,DIRECT\"]\n", key, ports.mixed, ports.api)
+			path := writeBootstrapProfile(t, "same-port-profile.yaml", profile)
+			result := bootstrapProfileResultString(unsafe.Pointer(updateConfigAtEpoch(path, configUpdateEpoch.Load())))
+			if result != "success" {
+				t.Fatalf("profile reusing the bootstrap port as %s returned %q", key, result)
+			}
+			assertBootstrapProfileTCP(t, ports.mixed)
+
+			// And back again, from the specific listener to mixed.
+			back := writeBootstrapProfile(t, "mixed-profile.yaml", fmt.Sprintf("mixed-port: %d\nallow-lan: false\nbind-address: 127.0.0.1\nexternal-controller: %s\ndns: {enable: false}\ntun: {enable: false}\nrules: [\"MATCH,DIRECT\"]\n", ports.mixed, ports.api))
+			result = bootstrapProfileResultString(unsafe.Pointer(updateConfigAtEpoch(back, configUpdateEpoch.Load())))
+			if result != "success" {
+				t.Fatalf("returning from %s to mixed-port returned %q", key, result)
+			}
+			assertBootstrapProfileTCP(t, ports.mixed)
+		})
+	}
+}
+
+func TestBootstrapProfilePatchMovesPortBetweenListenerTypes(t *testing.T) {
+	ports := startBootstrapForProfileReload(t)
+	body := fmt.Sprintf(`{"port":%d,"mixed-port":0}`, ports.mixed)
+	request, err := http.NewRequest(http.MethodPatch, "http://"+ports.api+"/configs", strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("build PATCH: %v", err)
+	}
+	response, err := (&http.Client{Timeout: 5 * time.Second}).Do(request)
+	if err != nil {
+		t.Fatalf("PATCH /configs: %v", err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("PATCH status = %d, want %d", response.StatusCode, http.StatusNoContent)
+	}
+	if got := listener.GetPorts(); got.Port != ports.mixed || got.MixedPort != 0 {
+		t.Fatalf("listeners after PATCH = HTTP %d mixed %d, want %d/0", got.Port, got.MixedPort, ports.mixed)
+	}
+	assertBootstrapProfileTCP(t, ports.mixed)
+}
+
 func assertBootstrapProfileTCP(t *testing.T, port int) {
 	t.Helper()
 	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 500*time.Millisecond)

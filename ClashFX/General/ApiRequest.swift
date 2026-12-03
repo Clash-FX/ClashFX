@@ -1879,9 +1879,14 @@ extension ApiRequest {
         req("/connections/\(id)", method: .delete).response { _ in }
     }
 
+    // The embedded core closes connections one by one, and a stalled peer can
+    // hold each close. Keep that off the main thread (issue #271).
+    private static let closeConnectionsQueue = DispatchQueue(label: "com.clashfx.close-connections",
+                                                             qos: .userInitiated)
+
     static func closeAllConnection() {
         if useDirectApi() {
-            clash_closeAllConnections()
+            closeConnectionsQueue.async { clash_closeAllConnections() }
         } else {
             req("/connections", method: .delete).response { _ in }
         }

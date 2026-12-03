@@ -179,6 +179,83 @@ PATCHED_UPDATE_CONFIGS = '''func updateConfigs(w http.ResponseWriter, r *http.Re
 }'''
 
 
+# updateListeners and PATCH /configs recreate the basic globals one type at a
+# time. A port that moves between types (mixed-port: 7890 -> port: 7890) would
+# otherwise be bound while the previous owner still holds it.
+RELEASE_CHANGED_GLOBALS = r"""
+// ReleaseChangedGlobalListeners closes every basic global listener whose address
+// is about to change, so the following ReCreate calls can reuse any of them.
+func ReleaseChangedGlobalListeners(want Ports, allowLan bool, bindAddress string) {
+	changed := func(current string, port int) bool {
+		return current != genAddr(bindAddress, port, allowLan)
+	}
+
+	httpMux.Lock()
+	if httpListener != nil && changed(httpListener.RawAddress(), want.Port) {
+		_ = httpListener.Close()
+		httpListener = nil
+	}
+	httpMux.Unlock()
+
+	socksMux.Lock()
+	if socksListener != nil && changed(socksListener.RawAddress(), want.SocksPort) {
+		_ = socksListener.Close()
+		socksListener = nil
+	}
+	if socksUDPListener != nil && changed(socksUDPListener.RawAddress(), want.SocksPort) {
+		_ = socksUDPListener.Close()
+		socksUDPListener = nil
+	}
+	socksMux.Unlock()
+
+	redirMux.Lock()
+	if redirListener != nil && changed(redirListener.RawAddress(), want.RedirPort) {
+		_ = redirListener.Close()
+		redirListener = nil
+	}
+	if redirUDPListener != nil && changed(redirUDPListener.RawAddress(), want.RedirPort) {
+		_ = redirUDPListener.Close()
+		redirUDPListener = nil
+	}
+	redirMux.Unlock()
+
+	tproxyMux.Lock()
+	if tproxyListener != nil && changed(tproxyListener.RawAddress(), want.TProxyPort) {
+		_ = tproxyListener.Close()
+		tproxyListener = nil
+	}
+	if tproxyUDPListener != nil && changed(tproxyUDPListener.RawAddress(), want.TProxyPort) {
+		_ = tproxyUDPListener.Close()
+		tproxyUDPListener = nil
+	}
+	tproxyMux.Unlock()
+
+	mixedMux.Lock()
+	if mixedListener != nil && changed(mixedListener.RawAddress(), want.MixedPort) {
+		_ = mixedListener.Close()
+		mixedListener = nil
+	}
+	if mixedUDPLister != nil && changed(mixedUDPLister.RawAddress(), want.MixedPort) {
+		_ = mixedUDPLister.Close()
+		mixedUDPLister = nil
+	}
+	mixedMux.Unlock()
+}
+"""
+
+ORIGINAL_UPDATE_LISTENERS = """func updateListeners(general *config.General, listeners map[string]C.InboundListener, force bool) {
+	listener.PatchInboundListeners(listeners, tunnel.Tunnel, true)"""
+PATCHED_UPDATE_LISTENERS = """func updateListeners(general *config.General, listeners map[string]C.InboundListener, force bool) {
+	if force {
+		// Before the named listeners too: one may take over a former global port.
+		listener.ReleaseChangedGlobalListeners(listener.Ports{
+			Port: general.Port, SocksPort: general.SocksPort, RedirPort: general.RedirPort,
+			TProxyPort: general.TProxyPort, MixedPort: general.MixedPort,
+		}, general.AllowLan, general.BindAddress)
+	}
+	listener.PatchInboundListeners(listeners, tunnel.Tunnel, true)"""
+
+
 def _replace_once(source: str, original: str, replacement: str, label: str) -> str:
     count = source.count(original)
     if count != 1:
@@ -289,6 +366,13 @@ func AllowLan() bool {""",
         "save raw VMess URL",
     )
 
+    listener_source += RELEASE_CHANGED_GLOBALS
+    executor_source = _replace_once(
+        executor_source,
+        ORIGINAL_UPDATE_LISTENERS,
+        PATCHED_UPDATE_LISTENERS,
+        "executor listener update",
+    )
     executor_source = _replace_once(
         executor_source,
         ORIGINAL_APPLY_CONFIG_LOCK,
@@ -473,7 +557,8 @@ func AllowLan() bool {""",
     expectedPorts.RedirPort = pointerOrDefault(general.RedirPort, ports.RedirPort)
     expectedPorts.TProxyPort = pointerOrDefault(general.TProxyPort, ports.TProxyPort)
     expectedPorts.MixedPort = pointerOrDefault(general.MixedPort, ports.MixedPort)
-    expectedTuic := pointerOrDefaultTuicServer(general.TuicServer, listener.GetLastTuicConfig())""", "PATCH expected listener ports")
+    expectedTuic := pointerOrDefaultTuicServer(general.TuicServer, listener.GetLastTuicConfig())
+    listener.ReleaseChangedGlobalListeners(expectedPorts, listener.AllowLan(), listener.BindAddress())""", "PATCH expected listener ports")
     patch_source = _replace_once(patch_source,
         "\tlistener.ReCreateTun(pointerOrDefaultTun(general.Tun, listener.LastTunConf), tunnel.Tunnel)",
         "", "PATCH defer TUN mutation until listener confirmation")
