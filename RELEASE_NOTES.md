@@ -1,3 +1,21 @@
+## ClashFX 1.1.11.22 (Lab)
+
+### 中文
+
+- 修复启动或切换订阅时报错"global HTTP listener on port 7890 is not ready"，而端口并未被其他程序占用的问题。当同一个端口需要从一种监听类型换到另一种（例如启动配置的 mixed-port 换成订阅里的 port 或 socks-port）时，ClashFX 现在会先释放旧监听，再创建新监听。
+- 非增强模式下切换节点后，关闭现有连接改在后台执行，不再占用主线程。这可能减轻切换节点时的菜单卡顿；卡顿是否因此消除尚未得到实机确认。
+
+本版本为实验性 Lab。最低系统要求为 macOS 10.14（Apple Silicon 为 macOS 11）。以上两项通过了自动化测试，尚未做实机验证；macOS 10.14 和 Intel 实机运行仍未验证。
+
+### English
+
+- Fix the "global HTTP listener on port 7890 is not ready" error on startup or profile switching when no other program holds the port. When a port moves from one listener type to another (for example from the startup mixed-port to a profile's port or socks-port), ClashFX now releases the old listener before creating the new one.
+- Outside Enhanced Mode, closing existing connections after a node switch now runs in the background instead of on the main thread. This may reduce menu stalls when switching nodes; that has not been confirmed on real hardware.
+
+Experimental Lab release. The minimum macOS version is 10.14 (11 on Apple Silicon). Both changes pass automated tests but have not been verified on a real machine; macOS 10.14 and Intel runtime testing remain unverified.
+
+---
+
 ## ClashFX 1.1.11.21 (Lab)
 
 ### 中文
