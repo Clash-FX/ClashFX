@@ -373,6 +373,13 @@
 
 /* No comment provided by engineer. */
 "Enhanced Mode Disabled" = "增强模式已关闭";
+"Starting Enhanced Mode…" = "正在启动增强模式…";
+"Restoring Enhanced Mode…" = "正在恢复增强模式…";
+"Stopping Enhanced Mode…" = "正在关闭增强模式…";
+"Restoring local core…" = "正在恢复本地核心…";
+"Waiting for proxy ports %@ to become available…" = "正在等待代理端口 %@ 释放…";
+"Restoring and verifying local configuration…" = "正在恢复并验证本地配置…";
+"Reloading configuration…" = "正在重载配置…";
 
 /* No comment provided by engineer. */
 "Failed to parse enhanced config" = "解析增强模式配置失败";

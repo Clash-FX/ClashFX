@@ -154,7 +154,10 @@ enum RuntimePortHandoffWaiter {
                         completion("Proxy port \(fatal.0.port)/\(fatal.0.transport.rawValue) cannot be prepared (socket errno \(fatal.1))")
                         return
                     }
-                    if lastBusy.isEmpty { onWaiting(Set(busy.map { $0.port }).sorted()) }
+                    let busyPorts = Set(busy.map(\.port))
+                    if busyPorts != Set(lastBusy.map(\.port)) {
+                        onWaiting(busyPorts.sorted())
+                    }
                     DispatchQueue.main.asyncAfter(deadline: .now() + min(max(0.01, interval), remaining)) { attempt(busy) }
                 }
             }

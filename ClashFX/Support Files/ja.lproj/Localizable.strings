@@ -335,6 +335,13 @@
 
 /* No comment provided by engineer. */
 "Enhanced Mode Disabled" = "拡張モード無効";
+"Starting Enhanced Mode…" = "拡張モードを起動中…";
+"Restoring Enhanced Mode…" = "拡張モードを復旧中…";
+"Stopping Enhanced Mode…" = "拡張モードを停止中…";
+"Restoring local core…" = "ローカルコアを復旧中…";
+"Waiting for proxy ports %@ to become available…" = "プロキシポート %@ の解放を待機中…";
+"Restoring and verifying local configuration…" = "ローカル設定を復元して検証中…";
+"Reloading configuration…" = "設定を再読み込み中…";
 
 /* No comment provided by engineer. */
 "Failed to parse enhanced config" = "拡張設定の解析に失敗しました";

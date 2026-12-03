@@ -335,6 +335,13 @@
 
 /* No comment provided by engineer. */
 "Enhanced Mode Disabled" = "Расширенный режим выключен";
+"Starting Enhanced Mode…" = "Запуск расширенного режима…";
+"Restoring Enhanced Mode…" = "Восстановление расширенного режима…";
+"Stopping Enhanced Mode…" = "Отключение расширенного режима…";
+"Restoring local core…" = "Восстановление локального ядра…";
+"Waiting for proxy ports %@ to become available…" = "Ожидание освобождения портов прокси %@…";
+"Restoring and verifying local configuration…" = "Восстановление и проверка локальной конфигурации…";
+"Reloading configuration…" = "Перезагрузка конфигурации…";
 
 /* No comment provided by engineer. */
 "Failed to parse enhanced config" = "Не удалось разобрать расширенную конфигурацию";

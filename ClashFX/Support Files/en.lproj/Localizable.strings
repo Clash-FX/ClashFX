@@ -335,6 +335,13 @@
 
 /* No comment provided by engineer. */
 "Enhanced Mode Disabled" = "Enhanced Mode Disabled";
+"Starting Enhanced Mode…" = "Starting Enhanced Mode…";
+"Restoring Enhanced Mode…" = "Restoring Enhanced Mode…";
+"Stopping Enhanced Mode…" = "Stopping Enhanced Mode…";
+"Restoring local core…" = "Restoring local core…";
+"Waiting for proxy ports %@ to become available…" = "Waiting for proxy ports %@ to become available…";
+"Restoring and verifying local configuration…" = "Restoring and verifying local configuration…";
+"Reloading configuration…" = "Reloading configuration…";
 
 /* No comment provided by engineer. */
 "Failed to parse enhanced config" = "Failed to parse enhanced config";

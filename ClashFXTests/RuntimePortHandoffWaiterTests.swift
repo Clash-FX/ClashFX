@@ -168,6 +168,43 @@ final class RuntimePortHandoffWaiterTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(fcntl(bootstrap.fd, F_GETFD), 0)
     }
 
+    func testWaitingProgressUpdatesAsPortsBecomeAvailable() throws {
+        let first = try XCTUnwrap(listener())
+        var firstFD: Int32? = first.fd
+        defer { if let firstFD { close(firstFD) } }
+        let second = try XCTUnwrap(listener())
+        var secondFD: Int32? = second.fd
+        defer { if let secondFD { close(secondFD) } }
+        let initial = expectation(description: "both listeners are busy")
+        let remaining = expectation(description: "one listener is still busy")
+        let done = expectation(description: "both listeners are ready")
+        let endpoints = [first.port, second.port].map {
+            RuntimePortHandoffWaiter.Endpoint(host: "127.0.0.1", port: $0)
+        }
+        RuntimePortHandoffWaiter.wait(
+            for: endpoints, timeout: 2, interval: 0.05,
+            isCurrent: { true }, onWaiting: { ports in
+                if let fd = firstFD {
+                    XCTAssertEqual(ports, [first.port, second.port].sorted())
+                    firstFD = nil
+                    close(fd)
+                    initial.fulfill()
+                } else if let fd = secondFD {
+                    XCTAssertEqual(ports, [second.port])
+                    secondFD = nil
+                    close(fd)
+                    remaining.fulfill()
+                } else {
+                    XCTFail("Unexpected waiting callback after both listeners were released")
+                }
+            }
+        ) { error in
+            XCTAssertNil(error)
+            done.fulfill()
+        }
+        wait(for: [initial, remaining, done], timeout: 3, enforceOrder: true)
+    }
+
     func testUDPConflictIsDetectedWithoutStoppingOwner() throws {
         let held = try XCTUnwrap(listener(type: SOCK_DGRAM))
         defer { close(held.fd) }

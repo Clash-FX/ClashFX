@@ -263,6 +263,7 @@ final class AppDelegateFixture {
     func listenPort(from address: String) -> Int {
         Int(address.split(separator: ":").last ?? "") ?? 0
     }
+    func clearRuntimeTransitionStatus() {}
     func cancelDeferredConfigUpdate(reason: String) { events.append("cancel-deferred") }
     func invalidateProxyInteractionScope(reason: String) { events.append("invalidate-proxy-scope") }
     func refreshStatusItemViewStatus() { events.append("refresh-status") }
