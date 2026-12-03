@@ -1,3 +1,23 @@
+## ClashFX 1.1.11.23 (Lab)
+
+### 中文
+
+- 开启、恢复、关闭增强模式和重载配置时，状态栏菜单顶部和图标悬停提示会显示当前进度；等待代理端口释放时会显示具体端口号。
+- 手动关闭增强模式后，一旦增强模式核心已停止就立即记住"已关闭"。此时即使退出或重启 ClashFX，下次也不会自动重新开启增强模式。
+- 配置引用了不存在的节点、代理组、子规则或规则集时，错误提示现在指出是第几个代理组或规则（从 0 开始），不显示节点名称等配置内容。
+
+本版本为实验性 Lab。最低系统要求为 macOS 10.14（Apple Silicon 为 macOS 11）。以上改动通过了自动化测试，菜单进度显示和增强模式开关尚未做实机验证；macOS 10.14 和 Intel 实机运行仍未验证。
+
+### English
+
+- While Enhanced Mode is starting, restoring or stopping, and while the configuration reloads, the top of the status menu and the icon tooltip now show the current step, including the port numbers while waiting for proxy ports to be released.
+- When you turn Enhanced Mode off, it is remembered as off as soon as the Enhanced Mode core has stopped. Quitting or restarting ClashFX at that point no longer turns Enhanced Mode back on at the next launch.
+- When a configuration references a missing proxy, proxy group, sub-rule or rule set, the error now gives the index of the proxy group or rule (starting at 0) without showing node names or other configuration content.
+
+Experimental Lab release. The minimum macOS version is 10.14 (11 on Apple Silicon). These changes pass automated tests; the menu progress display and Enhanced Mode toggling have not been verified on a real machine, and macOS 10.14 and Intel runtime testing remain unverified.
+
+---
+
 ## ClashFX 1.1.11.22 (Lab)
 
 ### 中文
