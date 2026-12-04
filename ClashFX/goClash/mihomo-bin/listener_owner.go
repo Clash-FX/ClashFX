@@ -139,26 +139,40 @@ func receiveListenerSocket(channel *net.UnixConn) (*os.File, error) {
 	}
 	data := make([]byte, 512)
 	control := make([]byte, syscall.CmsgSpace(4))
-	// Hold off forks until the received descriptor is close-on-exec. The read
-	// is bounded by the deadline above.
-	syscall.ForkLock.RLock()
-	defer syscall.ForkLock.RUnlock()
-	count, controlCount, _, _, err := channel.ReadMsgUnix(data, control)
-	var descriptors []int
-	if controlCount > 0 {
-		messages, parseErr := syscall.ParseSocketControlMessage(control[:controlCount])
-		if parseErr == nil {
-			for index := range messages {
-				rights, rightsErr := syscall.ParseUnixRights(&messages[index])
-				if rightsErr == nil {
-					descriptors = append(descriptors, rights...)
-				}
+	raw, err := channel.SyscallConn()
+	if err != nil {
+		return nil, err
+	}
+	var count, controlCount int
+	var receiveErr error
+	// Forks are held off only for the non-blocking receive, until the
+	// descriptor is close-on-exec. Darwin sockets and accepts share ForkLock, so
+	// holding it while waiting for the child would stall new connections.
+	err = raw.Read(func(socket uintptr) bool {
+		syscall.ForkLock.RLock()
+		defer syscall.ForkLock.RUnlock()
+		for {
+			count, controlCount, _, _, receiveErr = syscall.Recvmsg(int(socket), data, control, 0)
+			if receiveErr != syscall.EINTR {
+				break
 			}
 		}
+		if receiveErr == syscall.EAGAIN {
+			return false
+		}
+		if receiveErr == nil {
+			markCloseOnExec(control[:controlCount])
+		}
+		return true
+	})
+	if err == nil {
+		err = receiveErr
 	}
-	for _, descriptor := range descriptors {
-		syscall.CloseOnExec(descriptor)
+	if err != nil {
+		// The buffers hold nothing to interpret.
+		count, controlCount = 0, 0
 	}
+	descriptors := receivedDescriptors(control[:controlCount])
 	if err == nil && count > 0 && data[0] == listenerReplySocket && len(descriptors) == 1 {
 		return os.NewFile(uintptr(descriptors[0]), "owned-listener"), nil
 	}
@@ -172,6 +186,25 @@ func receiveListenerSocket(channel *net.UnixConn) (*os.File, error) {
 		return nil, listenerBindError(data[1:count])
 	}
 	return nil, errors.New("listener owner process sent no socket")
+}
+
+func receivedDescriptors(control []byte) (descriptors []int) {
+	messages, err := syscall.ParseSocketControlMessage(control)
+	if err != nil {
+		return nil
+	}
+	for index := range messages {
+		if rights, err := syscall.ParseUnixRights(&messages[index]); err == nil {
+			descriptors = append(descriptors, rights...)
+		}
+	}
+	return descriptors
+}
+
+func markCloseOnExec(control []byte) {
+	for _, descriptor := range receivedDescriptors(control) {
+		syscall.CloseOnExec(descriptor)
+	}
 }
 
 // checkListenerSocket accepts only an unconnected inet socket of the requested

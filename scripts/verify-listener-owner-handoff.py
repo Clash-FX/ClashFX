@@ -211,16 +211,20 @@ class Core:
         deadline = time.monotonic() + 30
         while "mihomo-bin started" not in self.log():
             if self.process.poll() is not None or time.monotonic() > deadline:
-                raise RuntimeError(f"core did not start:\n{self.log()}")
+                output = self.log()
+                self.stop()
+                raise RuntimeError(f"core did not start:\n{output}")
             time.sleep(0.1)
-        self.pid = int(self.log().split("mihomo-bin euid=0 uid=0 pid=")[1].split()[0])
 
     def log(self):
         return self.log_path.read_text(errors="replace")
 
     def stop(self):
         if self.process.poll() is None:
-            subprocess.run(["sudo", "kill", "-TERM", str(self.pid)], check=True)
+            # The core prints its own PID; before that, only sudo's is known.
+            words = self.log().split("mihomo-bin euid=0 uid=0 pid=")
+            pid = words[1].split()[0] if len(words) > 1 else str(self.process.pid)
+            subprocess.run(["sudo", "kill", "-TERM", pid], check=True)
             self.process.wait(timeout=20)
 
 
