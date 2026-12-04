@@ -30,6 +30,15 @@
     XCTAssertEqualObjects(ClashFXListeningPortsFromLsofOutput(output), @[]);
 }
 
+- (void)testCoreLaunchEnvironmentNamesOnlyTheAuthenticatedUnprivilegedClient {
+    NSDictionary *inherited = @{@"PATH": @"/usr/bin", @"CLASHFX_LISTENER_UID": @"999",
+                                @"CLASHFX_LISTENER_GID": @"999"};
+    XCTAssertEqualObjects(ClashFXCoreLaunchEnvironment(inherited, 501, 20),
+                          (@{@"PATH": @"/usr/bin", @"CLASHFX_LISTENER_UID": @"501",
+                             @"CLASHFX_LISTENER_GID": @"20"}));
+    XCTAssertEqualObjects(ClashFXCoreLaunchEnvironment(inherited, 0, 0), (@{@"PATH": @"/usr/bin"}));
+}
+
 - (NSDictionary *)dictionaryForService:(NSString *)service inSnapshot:(NSDictionary *)snapshot action:(ProxySettingRestorationAction *)action {
     return [ProxySettingRestorationPolicy proxyDictionaryForServiceID:service snapshot:snapshot action:action];
 }

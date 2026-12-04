@@ -1,0 +1,67 @@
+name: Proxy Listener Ownership Handoff
+
+on:
+  push:
+    branches:
+      - 'codex/helper-tun-acceptance-*'
+
+permissions:
+  contents: read
+
+env:
+  GODEBUG: http2client=0
+
+jobs:
+  handoff:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.22'
+          cache-dependency-path: ClashFX/goClash/go.sum
+      - name: Listener ownership tests
+        run: |
+          python3 ClashFX/goClash/run_core_tests.py \
+            --run 'TestListenerOwner|TestMatchListenerAddress|TestProvidedListeners|TestRefusedBind|TestFailedOwnerProcess'
+      - name: Build the core and the app's handoff wait
+        run: |
+          mkdir -p "$RUNNER_TEMP/handoff"
+          (
+            cd ClashFX/goClash
+            python3 - <<'PY'
+          import os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
+          from core_overlay import core_modfile
+          with core_modfile() as modfile:
+              subprocess.run(['go', 'build', f'-modfile={modfile}', '-trimpath', '-tags', 'with_gvisor',
+                              '-ldflags=-linkmode=external',
+                              '-o', str(Path(os.environ['RUNNER_TEMP']) / 'handoff/mihomo_core'), './mihomo-bin/'],
+                             env=dict(os.environ, CGO_ENABLED='1'), check=True)
+          PY
+          )
+          # Top-level statements are only allowed in a file named main.swift.
+          cp scripts/listener-handoff-waiter-probe.swift "$RUNNER_TEMP/handoff/main.swift"
+          swiftc -swift-version 5 ClashFX/General/Utils/RuntimePortHandoffWaiter.swift \
+            "$RUNNER_TEMP/handoff/main.swift" -o "$RUNNER_TEMP/handoff/waiter-probe"
+      - name: Close a busy root core and rebind as the user
+        run: |
+          set -o pipefail
+          python3 scripts/verify-listener-owner-handoff.py \
+            --core "$RUNNER_TEMP/handoff/mihomo_core" \
+            --waiter-probe "$RUNNER_TEMP/handoff/waiter-probe" \
+            2>&1 | tee "$RUNNER_TEMP/handoff/handoff.log"
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: listener-owner-handoff-${{ matrix.runner }}-${{ github.sha }}
+          path: ${{ runner.temp }}/handoff/handoff.log
+          retention-days: 7
+          if-no-files-found: warn

@@ -24,6 +24,7 @@ from core_startup_selection_overlay import patch_startup_selection_overlay
 from core_inbound_access_overlay import patch_inbound_access_state
 from core_route_lifecycle_overlay import patch_route_lifecycle
 from core_auth_store_overlay import patch_auth_store
+from core_listener_owner_overlay import patch_listener_owner
 
 
 SING_MODULE = "github.com/metacubex/sing"
@@ -1457,6 +1458,7 @@ def core_modfile() -> Iterator[str]:
         patch_inbound_access_state(mihomo_replacement_module)
         patch_startup_selection_overlay(mihomo_replacement_module)
         patch_route_lifecycle(mihomo_replacement_module)
+        patch_listener_owner(mihomo_replacement_module)
         _patch_dns_server_lifecycle(mihomo_replacement_module)
         _patch_probe_diagnostics(mihomo_replacement_module)
 

@@ -8,6 +8,7 @@
 
 #import "ProxyConfigHelper.h"
 #import "HelperTaskRunner.h"
+#import "CoreSocketOwnership.h"
 #import "ProxyConfigHelperTrustPolicy.h"
 #import "BundleDisplayMetadata.h"
 #import <AppKit/AppKit.h>
@@ -99,6 +100,8 @@ ProxyConfigRemoteProcessProtocol
                          clientCDHash:(NSString *)clientCDHash
                             configPath:(NSString *)configPath
                                homeDir:(NSString *)homeDir
+                              listenerUID:(uid_t)listenerUID
+                              listenerGID:(gid_t)listenerGID
                                  reply:(stringReplyBlock)reply;
 
 @end
@@ -2419,6 +2422,12 @@ static BOOL RunTaskWithTimeout(NSString *executablePath,
         return;
     }
     NSString *approvedBinaryPath = ClashFXHelperApprovedCorePath;
+    // The core creates its proxy listeners as this user. Take the identity
+    // from the authenticated connection while it is current, never from an
+    // argument the client controls.
+    NSXPCConnection *connection = NSXPCConnection.currentConnection;
+    uid_t listenerUID = connection.effectiveUserIdentifier;
+    gid_t listenerGID = connection.effectiveGroupIdentifier;
     [self enqueueMihomoLifecycleOperation:^{
         NSTask *staleTask = self.mihomoTask;
         NSString *staleLaunchID = [self.mihomoLaunchID copy];
@@ -2433,6 +2442,8 @@ static BOOL RunTaskWithTimeout(NSString *executablePath,
                                      clientCDHash:clientCDHash
                                       configPath:configPath
                                          homeDir:homeDir
+                                     listenerUID:listenerUID
+                                     listenerGID:listenerGID
                                            reply:finishReply];
         };
         if (staleTask && staleTask.isRunning) {
@@ -2454,6 +2465,8 @@ static BOOL RunTaskWithTimeout(NSString *executablePath,
                          clientCDHash:(NSString *)clientCDHash
                             configPath:(NSString *)configPath
                                homeDir:(NSString *)homeDir
+                           listenerUID:(uid_t)listenerUID
+                           listenerGID:(gid_t)listenerGID
                                  reply:(stringReplyBlock)reply {
     if (![binaryPath isEqualToString:ClashFXHelperApprovedCorePath]) {
         reply(@"Refusing to execute a Mihomo binary outside the approved root-owned helper path");
@@ -2470,6 +2483,9 @@ static BOOL RunTaskWithTimeout(NSString *executablePath,
     NSTask *task = [[NSTask alloc] init];
     task.executableURL = [NSURL fileURLWithPath:binaryPath];
     task.arguments = @[@"-f", configPath, @"-d", homeDir];
+    // Environment rather than arguments: process ownership matching parses argv.
+    task.environment = ClashFXCoreLaunchEnvironment(
+        NSProcessInfo.processInfo.environment, listenerUID, listenerGID);
 
     NSString *launchID = [self newMihomoLaunchID];
     NSString *logPath = [self prepareMihomoLogForHomeDir:homeDir launchID:launchID];
