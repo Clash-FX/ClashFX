@@ -1,0 +1,40 @@
+name: Socket owner handoff experiment
+
+on:
+  push:
+    branches:
+      - 'codex/socket-owner-experiment-*'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          # The toolchain that releases are built with.
+          go-version: '1.22'
+          cache: false
+      - name: Build probe
+        run: go build -trimpath -o "$RUNNER_TEMP/socket-owner-probe" scripts/socket-owner-probe/main.go
+      - name: Probe who can rebind a lingering port
+        run: |
+          python3 scripts/verify-socket-owner-handoff.py \
+            --binary "$RUNNER_TEMP/socket-owner-probe" \
+            --report "$RUNNER_TEMP/socket-owner-report.json"
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: socket-owner-${{ matrix.os }}
+          path: ${{ runner.temp }}/socket-owner-report.json
+          if-no-files-found: warn
+          retention-days: 14
