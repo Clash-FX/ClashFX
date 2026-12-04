@@ -1,18 +1,29 @@
 package main
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
+	"io"
 	"net"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"testing"
 
 	"github.com/metacubex/mihomo/adapter/inbound"
+	"golang.org/x/sys/unix"
 )
+
+const descriptorProbeFlag = "-clashfx-test-descriptors"
 
 // The test binary stands in for the core when a provider starts its child.
 func TestMain(m *testing.M) {
+	if len(os.Args) > 1 && os.Args[1] == descriptorProbeFlag {
+		os.Exit(probeInheritedDescriptors(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == listenerChildFlag {
 		os.Exit(runListenerChild(os.Args[2:]))
 	}
@@ -64,6 +75,13 @@ func TestMatchListenerAddress(t *testing.T) {
 		{wildcard, "[::]:7890", true},
 		{wildcard, "127.0.0.1:7890", false},
 		{&syscall.SockaddrUnix{Name: "x"}, ":7890", false},
+		{linkLocal(0, 1), "[fe80::1%lo0]:7890", true},
+		{linkLocal(7, 1), "[fe80::1%en0]:7890", true},
+		{linkLocal(0, 2), "[fe80::1%en0]:7890", false},
+		{wildcard, "[fe80::1%en0]:7890", false},
+		{loopback, "[fe80::1%en0]:7890", false},
+		{&syscall.SockaddrInet4{Port: 7890, Addr: [4]byte{169, 254, 0, 1}}, "169.254.0.1:7890", true},
+		{loopback, "169.254.0.1:7890", false},
 	} {
 		if err := matchListenerAddress(test.local, test.address); (err == nil) != test.want {
 			t.Errorf("%#v against %s: %v", test.local, test.address, err)
@@ -71,7 +89,140 @@ func TestMatchListenerAddress(t *testing.T) {
 	}
 }
 
+func linkLocal(scope, last byte) syscall.Sockaddr {
+	address := &syscall.SockaddrInet6{Port: 7890}
+	address.Addr[0], address.Addr[1], address.Addr[3], address.Addr[15] = 0xfe, 0x80, scope, last
+	return address
+}
+
+// probeInheritedDescriptors runs in a child. It discards what it inherited, then
+// prints the count and any of the named descriptors still open across exec.
+func probeInheritedDescriptors(names []string) int {
+	discarded, err := discardInheritedDescriptors(listenerChildDescriptor)
+	if err != nil {
+		fmt.Println(err)
+		return 1
+	}
+	remaining := []string{}
+	for _, name := range names {
+		descriptor, err := strconv.Atoi(name)
+		if err != nil {
+			return 2
+		}
+		flags, err := unix.FcntlInt(uintptr(descriptor), syscall.F_GETFD, 0)
+		if err == nil && flags&syscall.FD_CLOEXEC == 0 {
+			remaining = append(remaining, name)
+		}
+	}
+	// Writing to the kept descriptor proves it survived.
+	if _, err := syscall.Write(listenerChildDescriptor, []byte("kept")); err != nil {
+		return 1
+	}
+	fmt.Printf("%d %v", discarded, remaining)
+	return 0
+}
+
+func TestListenerOwnerDiscardsInheritedDescriptors(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+
+	// Raw calls leave close-on-exec clear, like sing-tun's.
+	var pipe [2]int
+	if err := syscall.Pipe(pipe[:]); err != nil {
+		t.Fatal(err)
+	}
+	socket, err := syscall.Socket(syscall.AF_UNIX, syscall.SOCK_DGRAM, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const high = 200
+	if err := unix.Dup2(pipe[0], high); err != nil {
+		t.Fatal(err)
+	}
+	leaked := []int{pipe[0], pipe[1], socket, high}
+	arguments := []string{descriptorProbeFlag}
+	for _, descriptor := range leaked {
+		defer syscall.Close(descriptor)
+		arguments = append(arguments, strconv.Itoa(descriptor))
+	}
+
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := exec.Command(executable, arguments...)
+	command.ExtraFiles = []*os.File{writer}
+	output, err := command.Output()
+	if err != nil {
+		t.Fatalf("probe: %v %s", err, output)
+	}
+	var discarded int
+	var remaining string
+	if _, err := fmt.Sscan(string(output), &discarded, &remaining); err != nil {
+		t.Fatalf("probe output %q: %v", output, err)
+	}
+	if discarded < len(leaked) || remaining != "[]" {
+		t.Fatalf("discarded %d of %v, still open: %s", discarded, leaked, remaining)
+	}
+	kept := make([]byte, 4)
+	if _, err := io.ReadFull(reader, kept); err != nil || string(kept) != "kept" {
+		t.Fatalf("channel descriptor: %q %v", kept, err)
+	}
+}
+
+func TestListenerOwnerRetriesOnlyOnTheNextApply(t *testing.T) {
+	directory := t.TempDir()
+	runs := filepath.Join(directory, "runs")
+	failing := filepath.Join(directory, "failing")
+	if err := os.WriteFile(failing, []byte("#!/bin/sh\necho run >> '"+runs+"'\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	provider := newListenerSocketProvider(failing, nil)
+	expectRuns := func(want int) {
+		t.Helper()
+		if _, err := provider("tcp", "127.0.0.1:0", false); err == nil {
+			t.Fatal("a failing child returned a socket")
+		}
+		data, err := os.ReadFile(runs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := bytes.Count(data, []byte("run")); got != want {
+			t.Fatalf("child ran %d times, want %d", got, want)
+		}
+	}
+	expectRuns(1)
+	expectRuns(1) // the same apply does not wait again
+	inbound.BeginListenerApply()
+	expectRuns(2)
+	expectRuns(2)
+}
+
 // The tests below bind loopback ports; they run on CI.
+
+func TestListenerOwnerRequiresListeningTCPSocket(t *testing.T) {
+	socket, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(socket)
+	if err := syscall.Bind(socket, &syscall.SockaddrInet4{Addr: [4]byte{127, 0, 0, 1}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkListenerSocket(socket, "tcp", "127.0.0.1:0"); err == nil {
+		t.Fatal("a bound socket that is not listening was accepted")
+	}
+	if err := syscall.Listen(socket, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkListenerSocket(socket, "tcp", "127.0.0.1:0"); err != nil {
+		t.Fatalf("a listening socket was refused: %v", err)
+	}
+}
 
 func testProvider(t *testing.T) func(string, string, bool) (*os.File, error) {
 	t.Helper()

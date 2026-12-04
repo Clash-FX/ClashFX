@@ -6,8 +6,13 @@ package main
 //
 // Darwin records the credential of the process that creates a socket. Changing
 // this process's effective UID would also affect concurrent TUN and route work
-// (setuid is process-wide), so a short-lived child running as the user creates
-// and binds each socket and passes it back over a socketpair.
+// (setuid is process-wide), so a short-lived child creates and binds each socket
+// as the user and passes it back over a socketpair.
+//
+// The child starts as root, closes whatever it inherited and only then becomes
+// the user. Dependencies open the TUN device, route sockets and pipes without
+// close-on-exec and without ForkLock, so the parent cannot reliably keep them
+// out of a child; discarding them before giving up root covers all of them.
 
 import (
 	"context"
@@ -22,8 +27,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/metacubex/mihomo/adapter/inbound"
 	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/tfo-go"
+	"golang.org/x/sys/unix"
 )
 
 const (
@@ -35,6 +42,8 @@ const (
 	listenerChildDescriptor = 3
 	listenerReplySocket     = 'S'
 	listenerReplyError      = 'E'
+	// TCPS_LISTEN in <netinet/tcp_fsm.h>.
+	tcpStateListen = 1
 )
 
 // listenerBindError means the child ran and the bind itself was refused.
@@ -56,19 +65,20 @@ func listenerOwner(getenv func(string) string, euid int) *syscall.Credential {
 	return &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid), Groups: []uint32{uint32(gid)}}
 }
 
-// newListenerSocketProvider asks executable, run under credential, for bound
-// sockets. A child that cannot run is not retried: listeners are created while
-// the config is being applied, and repeated timeouts would stall it.
+// newListenerSocketProvider asks executable for sockets bound as credential. A
+// child that cannot run is not retried until the next config apply: listeners
+// are created one by one while applying, and repeated timeouts would stall it.
 func newListenerSocketProvider(executable string, credential *syscall.Credential) func(string, string, bool) (*os.File, error) {
-	var unavailable atomic.Bool
+	var failedApply atomic.Uint64 // the failed apply's number plus one
 	return func(network, address string, fastOpen bool) (*os.File, error) {
-		if unavailable.Load() {
+		apply := inbound.ListenerApply() + 1
+		if failedApply.Load() == apply {
 			return nil, errors.New("listener owner process is unavailable")
 		}
 		file, err := requestListenerSocket(executable, credential, network, address, fastOpen)
 		var refused listenerBindError
 		if err != nil && !errors.As(err, &refused) {
-			unavailable.Store(true)
+			failedApply.Store(apply)
 			log.Warnln("Listener owner process failed: %s", err)
 		}
 		return file, err
@@ -101,13 +111,15 @@ func requestListenerSocket(executable string, credential *syscall.Credential, ne
 
 	ctx, cancel := context.WithTimeout(context.Background(), listenerChildTimeout)
 	defer cancel()
-	command := exec.CommandContext(ctx, executable, listenerChildFlag, network, address, strconv.FormatBool(fastOpen))
+	arguments := []string{listenerChildFlag, network, address, strconv.FormatBool(fastOpen)}
+	if credential != nil {
+		arguments = append(arguments,
+			strconv.FormatUint(uint64(credential.Uid), 10), strconv.FormatUint(uint64(credential.Gid), 10))
+	}
+	command := exec.CommandContext(ctx, executable, arguments...)
 	command.Env = []string{}
 	command.Dir = "/"
 	command.ExtraFiles = []*os.File{childEnd}
-	if credential != nil {
-		command.SysProcAttr = &syscall.SysProcAttr{Credential: credential}
-	}
 	err = command.Start()
 	_ = childEnd.Close()
 	if err != nil {
@@ -121,9 +133,12 @@ func requestListenerSocket(executable string, credential *syscall.Credential, ne
 		_ = command.Wait()
 	}()
 
-	file, err := receiveListenerSocket(channel.(*net.UnixConn))
+	file, discarded, err := receiveListenerSocket(channel.(*net.UnixConn))
 	if err != nil {
 		return nil, err
+	}
+	if discarded != "0" {
+		log.Debugln("Listener owner process discarded %s inherited descriptors", discarded)
 	}
 	// The child runs as the user, so treat what it sends as untrusted.
 	if err := checkListenerSocket(int(file.Fd()), network, address); err != nil {
@@ -133,15 +148,17 @@ func requestListenerSocket(executable string, credential *syscall.Credential, ne
 	return file, nil
 }
 
-func receiveListenerSocket(channel *net.UnixConn) (*os.File, error) {
+// receiveListenerSocket also returns how many inherited descriptors the child
+// reported discarding.
+func receiveListenerSocket(channel *net.UnixConn) (*os.File, string, error) {
 	if err := channel.SetDeadline(time.Now().Add(listenerChildTimeout)); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	data := make([]byte, 512)
 	control := make([]byte, syscall.CmsgSpace(4))
 	raw, err := channel.SyscallConn()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var count, controlCount int
 	var receiveErr error
@@ -174,18 +191,18 @@ func receiveListenerSocket(channel *net.UnixConn) (*os.File, error) {
 	}
 	descriptors := receivedDescriptors(control[:controlCount])
 	if err == nil && count > 0 && data[0] == listenerReplySocket && len(descriptors) == 1 {
-		return os.NewFile(uintptr(descriptors[0]), "owned-listener"), nil
+		return os.NewFile(uintptr(descriptors[0]), "owned-listener"), string(data[1:count]), nil
 	}
 	for _, descriptor := range descriptors {
 		_ = syscall.Close(descriptor)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read from listener owner process: %w", err)
+		return nil, "", fmt.Errorf("read from listener owner process: %w", err)
 	}
 	if count > 0 && data[0] == listenerReplyError {
-		return nil, listenerBindError(data[1:count])
+		return nil, "", listenerBindError(data[1:count])
 	}
-	return nil, errors.New("listener owner process sent no socket")
+	return nil, "", errors.New("listener owner process sent no socket")
 }
 
 func receivedDescriptors(control []byte) (descriptors []int) {
@@ -208,7 +225,7 @@ func markCloseOnExec(control []byte) {
 }
 
 // checkListenerSocket accepts only an unconnected inet socket of the requested
-// type, bound to the requested endpoint.
+// type, bound to the requested endpoint and, for TCP, listening.
 func checkListenerSocket(descriptor int, network, address string) error {
 	wantType := syscall.SOCK_STREAM
 	if len(network) >= 3 && network[:3] == "udp" {
@@ -227,6 +244,16 @@ func checkListenerSocket(descriptor int, network, address string) error {
 	}
 	if _, err := syscall.Getpeername(descriptor); err == nil {
 		return errors.New("received socket is already connected")
+	}
+	if wantType == syscall.SOCK_STREAM {
+		// Darwin does not answer SO_ACCEPTCONN, so read the TCP state.
+		info, err := unix.GetsockoptTCPConnectionInfo(descriptor, syscall.IPPROTO_TCP, unix.TCP_CONNECTION_INFO)
+		if err != nil {
+			return fmt.Errorf("received socket has no TCP state: %w", err)
+		}
+		if info.State != tcpStateListen {
+			return errors.New("received socket is not listening")
+		}
 	}
 	return nil
 }
@@ -266,11 +293,21 @@ func matchListenerAddress(local syscall.Sockaddr, address string) error {
 		}
 		return nil
 	}
-	// A link-local IPv6 name may carry its scope inside the address on Darwin.
-	if !wanted.Equal(boundIP) && !wanted.IsLinkLocalUnicast() {
+	if !withoutScopeBytes(wanted).Equal(withoutScopeBytes(boundIP)) {
 		return fmt.Errorf("received socket is bound to %s, not %s", boundIP, wanted)
 	}
 	return nil
+}
+
+// withoutScopeBytes clears the interface index that Darwin may embed in bytes 2
+// and 3 of a link-local IPv6 address. Other addresses are returned unchanged.
+func withoutScopeBytes(ip net.IP) net.IP {
+	if ip.To4() != nil || len(ip) != net.IPv6len || !ip.IsLinkLocalUnicast() {
+		return ip
+	}
+	cleared := append(net.IP(nil), ip...)
+	cleared[2], cleared[3] = 0, 0
+	return cleared
 }
 
 func lastIndexByte(text string, value byte) int {
@@ -282,15 +319,87 @@ func lastIndexByte(text string, value byte) int {
 	return -1
 }
 
+// discardInheritedDescriptors closes every descriptor above keep that survived
+// exec. Those have close-on-exec clear; the ones this process opened itself,
+// such as the runtime's poller, have it set.
+func discardInheritedDescriptors(keep int) (int, error) {
+	directory, err := os.Open("/dev/fd")
+	if err != nil {
+		return 0, err
+	}
+	names, err := directory.Readdirnames(-1)
+	_ = directory.Close()
+	if err != nil {
+		return 0, err
+	}
+	discarded := 0
+	for _, name := range names {
+		descriptor, err := strconv.Atoi(name)
+		if err != nil || descriptor <= keep {
+			continue
+		}
+		flags, err := unix.FcntlInt(uintptr(descriptor), syscall.F_GETFD, 0)
+		if errors.Is(err, syscall.EBADF) {
+			continue // closed since the listing, like the directory itself
+		}
+		if err != nil {
+			return discarded, err
+		}
+		if flags&syscall.FD_CLOEXEC != 0 {
+			continue
+		}
+		if err := syscall.Close(descriptor); err != nil {
+			return discarded, err
+		}
+		discarded++
+	}
+	return discarded, nil
+}
+
+// becomeListenerOwner gives up root for good.
+func becomeListenerOwner(uidText, gidText string) error {
+	uid, uidErr := strconv.ParseUint(uidText, 10, 31)
+	gid, gidErr := strconv.ParseUint(gidText, 10, 31)
+	if uidErr != nil || gidErr != nil || uid == 0 {
+		return errors.New("invalid listener owner")
+	}
+	if err := syscall.Setgroups([]int{int(gid)}); err != nil {
+		return err
+	}
+	if err := syscall.Setgid(int(gid)); err != nil {
+		return err
+	}
+	if err := syscall.Setuid(int(uid)); err != nil {
+		return err
+	}
+	if os.Getuid() != int(uid) || os.Geteuid() != int(uid) || os.Getgid() != int(gid) || os.Getegid() != int(gid) {
+		return errors.New("listener owner identity did not take effect")
+	}
+	return nil
+}
+
 // runListenerChild binds one socket with the same net defaults the core would
-// use, sends it to the parent and exits.
+// use, sends it to the parent and exits. Arguments: network, address, TFO and,
+// from a root core, the owner's UID and GID.
 func runListenerChild(args []string) int {
-	if len(args) != 3 {
+	if len(args) != 3 && len(args) != 5 {
 		return 2
 	}
 	fastOpen, err := strconv.ParseBool(args[2])
 	if err != nil {
 		return 2
+	}
+	// Discard before giving up root, so no user process ever holds them.
+	discarded, err := discardInheritedDescriptors(listenerChildDescriptor)
+	if err != nil {
+		return 1
+	}
+	if len(args) == 5 {
+		if err := becomeListenerOwner(args[3], args[4]); err != nil {
+			return 1
+		}
+	} else if os.Geteuid() == 0 {
+		return 1 // never bind as root here; the core does that itself
 	}
 	file, err := bindListenerSocket(args[0], args[1], fastOpen)
 	if err != nil {
@@ -303,7 +412,8 @@ func runListenerChild(args []string) int {
 		}
 	} else {
 		rights := syscall.UnixRights(int(file.Fd()))
-		if err := syscall.Sendmsg(listenerChildDescriptor, []byte{listenerReplySocket}, rights, nil, 0); err != nil {
+		reply := append([]byte{listenerReplySocket}, strconv.Itoa(discarded)...)
+		if err := syscall.Sendmsg(listenerChildDescriptor, reply, rights, nil, 0); err != nil {
 			return 1
 		}
 	}

@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - 'codex/helper-tun-acceptance-*'
+  pull_request:
+    paths:
+      - '.github/workflows/listener-owner-handoff.yml'
+      - 'ClashFX/General/Utils/RuntimePortHandoffWaiter.swift'
+      - 'ClashFX/goClash/**'
+      - 'scripts/listener-handoff-waiter-probe.swift'
+      - 'scripts/verify-listener-owner-handoff.py'
 
 permissions:
   contents: read

@@ -45,6 +45,21 @@ REPLACEMENTS = {
     ],
 }
 
+# Both entry points that recreate listeners: config apply and PATCH /configs.
+# Earlier overlays already changed these files, so only their shape is checked.
+APPLY_MARKS = {
+    "hub/executor/executor.go": (
+        "func updateListeners(general *config.General, listeners map[string]C.InboundListener, force bool) {\n",
+        "func updateListeners(general *config.General, listeners map[string]C.InboundListener, force bool) {\n"
+        "\tinbound.BeginListenerApply()\n",
+    ),
+    "hub/route/configs.go": (
+        "listener.ReleaseChangedGlobalListeners(expectedPorts, listener.AllowLan(), listener.BindAddress())\n",
+        "listener.ReleaseChangedGlobalListeners(expectedPorts, listener.AllowLan(), listener.BindAddress())\n"
+        "inbound.BeginListenerApply()\n",
+    ),
+}
+
 PROVIDER_SOURCE = '''package inbound
 
 import (
@@ -61,6 +76,14 @@ import (
 type SocketProvider func(network, address string, tfo bool) (*os.File, error)
 
 var socketProvider atomic.Value
+
+var listenerApply atomic.Uint64
+
+// BeginListenerApply marks the start of one pass that may recreate listeners.
+func BeginListenerApply() { listenerApply.Add(1) }
+
+// ListenerApply identifies the current pass.
+func ListenerApply() uint64 { return listenerApply.Load() }
 
 // SetSocketProvider installs the provider for proxy listening sockets.
 func SetSocketProvider(provider SocketProvider) {
@@ -169,6 +192,13 @@ def patch_listener_owner(root: pathlib.Path) -> None:
         if relative == "listener/redir/tcp.go" and '"net"\n' not in source:
             raise RuntimeError("Pinned redir imports changed")
         patched[path] = source
+
+    for relative, (old, new) in APPLY_MARKS.items():
+        path = root / relative
+        source = path.read_text()
+        if source.count(old) != 1:
+            raise RuntimeError(f"Pinned listener apply shape changed: {relative}")
+        patched[path] = source.replace(old, new, 1)
 
     provider = root / "adapter/inbound/clashfx_socket_provider.go"
     if provider.exists():

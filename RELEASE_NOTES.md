@@ -1,3 +1,21 @@
+## ClashFX 1.1.11.24 (Lab)
+
+### 中文
+
+- 缩短关闭增强模式时的等待：增强模式核心现在以当前登录用户的身份创建 HTTP、SOCKS、混合和 redir 代理端口，关闭后残留的连接不再阻止 ClashFX 立即重新绑定这些端口。无法以该身份创建时（例如旧版核心刚留下的连接仍在），仍按原方式创建并等待。更新后需要重新授权安装 Helper 和增强模式核心。
+- 开启局域网连接时，本机同一用户的其他程序可以占用这些端口的 127.0.0.1 地址，行为与系统代理模式一致。
+
+本版本为实验性 Lab。以上改动通过了托管环境的自动化测试，尚未做实机验证。
+
+### English
+
+- Shorter waits when turning off Enhanced Mode: the Enhanced Mode core now creates the HTTP, SOCKS, mixed and redir proxy ports as the logged-in user, so leftover connections no longer stop ClashFX from rebinding them right away. When a port cannot be created that way (for example while an older core's connections remain), it is created and waited for as before. After updating you need to approve the helper and the Enhanced Mode core again.
+- With Allow LAN on, another program run by the same user can take 127.0.0.1 on those ports, as is already the case in system proxy mode.
+
+Experimental Lab release. These changes pass automated tests on hosted runners and have not been verified on a real machine.
+
+---
+
 ## ClashFX 1.1.11.23 (Lab)
 
 ### 中文

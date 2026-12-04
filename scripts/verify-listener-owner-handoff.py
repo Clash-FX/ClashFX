@@ -13,6 +13,7 @@ import errno
 import json
 import os
 import pathlib
+import re
 import socket
 import struct
 import subprocess
@@ -25,6 +26,8 @@ import urllib.request
 GLOBAL_PORTS = ("port", "socks-port", "mixed-port", "redir-port")
 OWNER_LINE = "mihomo-bin proxy listener owner uid="
 FALLBACK_TEXT = "keeps the core's own ownership"
+TUN_LINE = "[TUN] Tun adapter listening at"
+DISCARDED_LINE = re.compile(r"Listener owner process discarded ([1-9]\d*) inherited descriptors")
 MAXIMUM_OWNED_WAIT = 3.0
 
 
@@ -228,6 +231,14 @@ class Core:
             self.process.wait(timeout=20)
 
 
+def api(controller, method, path, body):
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{controller}{path}", method=method, data=json.dumps(body).encode(),
+        headers={"Authorization": "Bearer listener-owner-ci", "Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        check(response.status == 204, f"{method} {path} accepted", response.status)
+
+
 def handoff_wait(probe, config_path, timeout):
     result = subprocess.run([probe, str(config_path), str(timeout)], capture_output=True, text=True,
                             timeout=timeout + 15)
@@ -307,18 +318,41 @@ def main():
             after = make_config(used, "127.0.0.1", controller)
             core = start(before, owned=True)
             held += exercise(before, "127.0.0.1", tcp_target, udp_target)
-            request = urllib.request.Request(
-                f"http://127.0.0.1:{controller}/configs?force=true", method="PUT",
-                data=json.dumps({"payload": json.dumps(after)}).encode(),
-                headers={"Authorization": "Bearer listener-owner-ci", "Content-Type": "application/json"})
-            with urllib.request.urlopen(request, timeout=30) as response:
-                check(response.status == 204, "reload accepted", response.status)
+            api(controller, "PUT", "/configs?force=true", {"payload": json.dumps(after)})
             held += exercise(after, "127.0.0.1", tcp_target, udp_target)
             check(FALLBACK_TEXT not in core.log(), "reload: listeners were created as the user", core.log())
             core.stop()
             for label, config in (("replaced", before), ("reloaded", after)):
                 errors = rebind_errors(config, "127.0.0.1")
                 check(not errors, f"{label} ports are free for the user", errors)
+
+            # With TUN open, the root core holds descriptors that a listener
+            # child inherits and must drop. No routes are changed.
+            controller = free_port(used)
+            before = make_config(used, "127.0.0.1", controller)
+            after = make_config(used, "127.0.0.1", controller)
+            for config in (before, after):
+                config["log-level"] = "debug"
+                config["tun"] = {"enable": True, "stack": "gvisor", "auto-route": False,
+                                 "auto-detect-interface": True}
+            core = start(before, owned=True)
+            check(TUN_LINE in core.log(), "TUN is open", core.log())
+            held += exercise(before, "127.0.0.1", tcp_target, udp_target)
+            patched = dict(after, **{"mixed-port": free_port(used)})
+            for label, method, path, body, config in (
+                    ("reload", "PUT", "/configs?force=true", {"payload": json.dumps(after)}, after),
+                    ("PATCH", "PATCH", "/configs", {"mixed-port": patched["mixed-port"]}, patched)):
+                seen = len(core.log())
+                api(controller, method, path, body)
+                held += exercise(config, "127.0.0.1", tcp_target, udp_target)
+                added = core.log()[seen:]
+                check(DISCARDED_LINE.search(added) and FALLBACK_TEXT not in added
+                      and "Listener owner process failed" not in added,
+                      f"TUN {label}: recreated listeners dropped the inherited descriptors", added)
+            core.stop()
+            for label, config in (("original", before), ("reloaded", after), ("patched", patched)):
+                errors = rebind_errors(config, "127.0.0.1")
+                check(not errors, f"TUN {label} ports are free for the user", errors)
 
             # A low port on a specific address needs root.
             privileged = make_config(used, "127.0.0.1", free_port(used), listeners=False)
