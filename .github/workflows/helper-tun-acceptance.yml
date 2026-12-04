@@ -22,15 +22,43 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
+      # Keep the Go and Xcode versions identical to the release job in main.yml.
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.26.1'
+          go-version: '1.22'
           cache-dependency-path: ClashFX/goClash/go.sum
-      - name: Build candidate Helper and standalone core (no app or release package)
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.6'
+      - name: verify deployment toolchain
+        run: python3 scripts/verify-release-compatibility.py --sdk
+      - name: Download Go modules
+        shell: bash
+        working-directory: ClashFX/goClash
+        run: |
+          for attempt in 1 2 3; do
+            go mod download && exit 0
+            sleep $((5 * attempt))
+          done
+          exit 1
+      - name: Build candidate Helper and release-built core (no app or release package)
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/clashfx-acceptance-build"
-          clang -fmodules -fobjc-arc -O2 -mmacosx-version-min=12.0 \
+          build="$RUNNER_TEMP/clashfx-acceptance-build"
+          mkdir -p "$build"
+          # The release script is the only definition of the core and bridge flags.
+          (cd ClashFX/goClash && python3 build_clash_universal.py)
+          cp ClashFX/goClash/mihomo_core ClashFX/goClash/goClash.a \
+             ClashFX/goClash/goClash.h ClashFX/goClash/UIHelper.h "$build/"
+          go version "$build/mihomo_core"
+          # The Helper follows the project's release deployment target.
+          minimum=$(sed -n 's/.*MACOSX_DEPLOYMENT_TARGET = \([0-9.]*\);.*/\1/p' \
+            ClashFX.xcodeproj/project.pbxproj | sort -u)
+          if [[ ! "$minimum" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected one project deployment target, got: $minimum" >&2
+            exit 1
+          fi
+          clang -fmodules -fobjc-arc -O2 -arch x86_64 -arch arm64 "-mmacosx-version-min=$minimum" \
             -I ProxyConfigHelper \
             ProxyConfigHelper/main.m ProxyConfigHelper/ProxyConfigHelper.m \
             ProxyConfigHelper/ProxySettingTool.m ProxyConfigHelper/CommonUtils.m \
@@ -39,35 +67,18 @@ jobs:
             -framework SystemConfiguration -framework ServiceManagement \
             -Wl,-sectcreate,__TEXT,__info_plist,ProxyConfigHelper/Helper-Info.plist \
             -Wl,-sectcreate,__TEXT,__launchd_plist,ProxyConfigHelper/Helper-Launchd.plist \
-            -o "$RUNNER_TEMP/clashfx-acceptance-build/com.clashfx.app.Helper"
+            -o "$build/com.clashfx.app.Helper"
           codesign --force --sign - --timestamp=none \
             --identifier com.clashfx.app.Helper \
-            "$RUNNER_TEMP/clashfx-acceptance-build/com.clashfx.app.Helper"
+            "$build/com.clashfx.app.Helper"
+          # Same LC_UUID, architecture and minimum-version gates as the release app.
           python3 - <<'PY'
-          import os, shutil, subprocess, sys, time
+          import os, runpy
           from pathlib import Path
-          root = Path.cwd()
-          sys.path.insert(0, str(root / 'ClashFX/goClash'))
-          from core_overlay import core_modfile
-          output = Path(os.environ['RUNNER_TEMP']) / 'clashfx-acceptance-build/mihomo_core'
-          for attempt in range(3):
-              try:
-                  with core_modfile() as modfile:
-                      subprocess.run(['go', 'build', f'-modfile={modfile}', '-trimpath', '-tags', 'with_gvisor',
-                                      '-ldflags', '-X github.com/metacubex/mihomo/constant.Version=1.19.24',
-                                      '-o', str(output), './mihomo-bin/'],
-                                     cwd=root / 'ClashFX/goClash',
-                                     env=dict(os.environ, CGO_ENABLED='0', GOMAXPROCS='2'), check=True, timeout=600)
-                      subprocess.run(['go', 'build', f'-modfile={modfile}', '-trimpath', '-tags', 'with_gvisor',
-                                      '-buildmode=c-archive', '-o', str(output.parent / 'goClash.a')],
-                                     cwd=root / 'ClashFX/goClash',
-                                     env=dict(os.environ, CGO_ENABLED='1', GOMAXPROCS='2'), check=True, timeout=600)
-                      shutil.copy2(root / 'ClashFX/goClash/UIHelper.h', output.parent / 'UIHelper.h')
-                  break
-              except subprocess.CalledProcessError:
-                  if attempt == 2:
-                      raise
-                  time.sleep(5 * (attempt + 1))
+          verify = runpy.run_path('scripts/verify-release-compatibility.py')['verify_binary']
+          build = Path(os.environ['RUNNER_TEMP']) / 'clashfx-acceptance-build'
+          for name in ('mihomo_core', 'com.clashfx.app.Helper'):
+              verify(build / name)
           PY
       - name: Startup, API lifecycle and PATCH regressions in the disposable guest
         shell: bash
