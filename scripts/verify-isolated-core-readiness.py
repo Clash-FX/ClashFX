@@ -184,7 +184,7 @@ def main():
             subprocess.run(["go", "build", f"-modfile={modfile}", "-trimpath", "-tags", "with_gvisor",
                             "-ldflags", f"-linkmode=external -X github.com/metacubex/mihomo/constant.Version={version.lstrip('v')}",
                             "-o", str(binary), "./mihomo-bin/"], cwd=source_copy,
-                           env=dict(os.environ, CGO_ENABLED="1", GOMAXPROCS="2", CGO_CFLAGS="-mmacosx-version-min=10.14", CGO_LDFLAGS="-mmacosx-version-min=10.14"),
+                           env=dict(os.environ, CGO_ENABLED="1", GOMAXPROCS="2", CGO_CFLAGS="-mmacosx-version-min=10.15", CGO_LDFLAGS="-mmacosx-version-min=10.15"),
                            stdout=log, stderr=subprocess.STDOUT, check=True, timeout=300)
         subprocess.run(["codesign", "--force", "--sign", "-", "--identifier",
                         "com.clashx.mihomo-core", str(binary)], check=True, capture_output=True)

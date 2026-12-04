@@ -50,7 +50,7 @@ def main():
                 "-swift-version",
                 "5",
                 "-target",
-                "x86_64-apple-macosx10.14",
+                "x86_64-apple-macosx10.15",
                 "-typecheck",
                 str(POLICY),
             ],
@@ -85,7 +85,7 @@ def main():
         environment["DYLD_LIBRARY_PATH"] = str(module_path)
         subprocess.run([str(binary)], check=True, timeout=30, env=environment)
 
-    print("Automatic recovery selection policy checks passed; macOS 10.14 typecheck passed")
+    print("Automatic recovery selection policy checks passed; macOS 10.15 typecheck passed")
 
 
 if __name__ == "__main__":

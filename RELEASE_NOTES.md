@@ -1,3 +1,19 @@
+## ClashFX 1.1.11.24 (Lab)
+
+### 中文
+
+- 最低系统要求提高到 macOS 10.15（Apple Silicon 仍为 macOS 11）。用于构建核心的 Go 工具链官方并不支持 macOS 10.14，因此不再声明支持。macOS 10.14 用户请继续使用 1.1.11.23 或更早版本。
+
+本版本为实验性 Lab。macOS 10.15 和 Intel 实机运行尚未验证。
+
+### English
+
+- The minimum system version is now macOS 10.15 (still macOS 11 on Apple Silicon). The Go toolchain that builds the core does not officially support macOS 10.14, so support is no longer claimed. macOS 10.14 users should stay on 1.1.11.23 or earlier.
+
+Experimental Lab release. macOS 10.15 and Intel runtime testing remain unverified.
+
+---
+
 ## ClashFX 1.1.11.23 (Lab)
 
 ### 中文
