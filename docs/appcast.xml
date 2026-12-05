@@ -6,6 +6,25 @@
     <description>Most recent ClashFX updates</description>
     <language>en</language>
     <item>
+  <title>Version 1.1.11.24 (Lab)</title>
+  <description><![CDATA[
+    <h2>ClashFX v1.1.11.24 (Lab)</h2><h3>中文</h3><ul><li>缩短关闭增强模式时的等待：增强模式核心现在以当前登录用户的身份创建 HTTP、SOCKS、混合和 redir 代理端口，关闭后残留的连接不再阻止 ClashFX 立即重新绑定这些端口。无法以该身份创建时（例如旧版核心刚留下的连接仍在），仍按原方式创建并等待。更新后需要重新授权安装 Helper 和增强模式核心。</li><li>开启局域网连接时，本机同一用户的其他程序可以占用这些端口的 127.0.0.1 地址，行为与系统代理模式一致。</li><li>最低系统要求提高到 macOS 10.15（Apple Silicon 仍为 macOS 11）。用于构建核心的 Go 工具链官方并不支持 macOS 10.14，因此不再声明支持。macOS 10.14 用户请继续使用 1.1.11.23 或更早版本。</li></ul><h3>English</h3><ul><li>Shorter waits when turning off Enhanced Mode: the Enhanced Mode core now creates the HTTP, SOCKS, mixed and redir proxy ports as the logged-in user, so leftover connections no longer stop ClashFX from rebinding them right away. When a port cannot be created that way (for example while an older core's connections remain), it is created and waited for as before. After updating you need to approve the helper and the Enhanced Mode core again.</li><li>With Allow LAN on, another program run by the same user can take 127.0.0.1 on those ports, as is already the case in system proxy mode.</li><li>The minimum system version is now macOS 10.15 (still macOS 11 on Apple Silicon). The Go toolchain that builds the core does not officially support macOS 10.14, so support is no longer claimed. macOS 10.14 users should stay on 1.1.11.23 or earlier.</li></ul>
+  ]]></description>
+  <pubDate>Sat, 05 Dec 2026 04:58:07 +0000</pubDate>
+  <sparkle:version>1001011024</sparkle:version>
+  <sparkle:shortVersionString>1.1.11.24</sparkle:shortVersionString>
+            <sparkle:channel>lab</sparkle:channel>
+          <sparkle:minimumSystemVersion>10.15</sparkle:minimumSystemVersion>
+  <enclosure
+    url="https://github.com/Clash-FX/ClashFX/releases/download/1.1.11.24/ClashFX.dmg"
+    sparkle:version="1001011024"
+    sparkle:shortVersionString="1.1.11.24"
+    sparkle:edSignature="tUhkyLb2Gp/GSl5GGOZ5p3vX0Zkjz0atdK7BB336/uSauQSG9NeHC+2K//LdgoVJz9l4OQ7wTD8bF1fbgtciCA=="
+    length="92700974"
+    type="application/x-apple-diskimage"
+  />
+</item>
+    <item>
   <title>Version 1.1.11.23 (Lab)</title>
   <description><![CDATA[
     <h2>ClashFX v1.1.11.23 (Lab)</h2><h3>中文</h3><ul><li>开启、恢复、关闭增强模式和重载配置时，状态栏菜单顶部和图标悬停提示会显示当前进度；等待代理端口释放时会显示具体端口号。</li><li>手动关闭增强模式后，一旦增强模式核心已停止就立即记住"已关闭"。此时即使退出或重启 ClashFX，下次也不会自动重新开启增强模式。</li><li>配置引用了不存在的节点、代理组、子规则或规则集时，错误提示现在指出是第几个代理组或规则（从 0 开始），不显示节点名称等配置内容。</li></ul><h3>English</h3><ul><li>While Enhanced Mode is starting, restoring or stopping, and while the configuration reloads, the top of the status menu and the icon tooltip now show the current step, including the port numbers while waiting for proxy ports to be released.</li><li>When you turn Enhanced Mode off, it is remembered as off as soon as the Enhanced Mode core has stopped. Quitting or restarting ClashFX at that point no longer turns Enhanced Mode back on at the next launch.</li><li>When a configuration references a missing proxy, proxy group, sub-rule or rule set, the error now gives the index of the proxy group or rule (starting at 0) without showing node names or other configuration content.</li></ul>
