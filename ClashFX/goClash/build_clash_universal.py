@@ -36,8 +36,8 @@ def build_clash(version, build_time, arch):
             "GOOS": "darwin",
             "GOARCH": arch,
             "CGO_ENABLED": "1",
-            "CGO_LDFLAGS": "-mmacosx-version-min=10.14",
-            "CGO_CFLAGS": "-mmacosx-version-min=10.14",
+            "CGO_LDFLAGS": "-mmacosx-version-min=10.15",
+            "CGO_CFLAGS": "-mmacosx-version-min=10.15",
         }
     )
     subprocess.check_output(command, shell=True, env=envs)
@@ -64,8 +64,8 @@ def build_mihomo_bin(version, build_time, arch):
             "GOOS": "darwin",
             "GOARCH": arch,
             "CGO_ENABLED": "1",
-            "CGO_CFLAGS": "-mmacosx-version-min=10.14",
-            "CGO_LDFLAGS": "-mmacosx-version-min=10.14",
+            "CGO_CFLAGS": "-mmacosx-version-min=10.15",
+            "CGO_LDFLAGS": "-mmacosx-version-min=10.15",
         }
     )
     subprocess.check_output(command, shell=True, env=envs)
