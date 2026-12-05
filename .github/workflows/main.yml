@@ -235,7 +235,7 @@ jobs:
           <pubDate>{pub_date}</pubDate>
           <sparkle:version>{appcast_version}</sparkle:version>
           <sparkle:shortVersionString>{tag}</sparkle:shortVersionString>
-          {channel_tag}          <sparkle:minimumSystemVersion>10.14</sparkle:minimumSystemVersion>
+          {channel_tag}          <sparkle:minimumSystemVersion>10.15</sparkle:minimumSystemVersion>
           <enclosure
             url="https://github.com/Clash-FX/ClashFX/releases/download/{tag}/ClashFX.dmg"
             sparkle:version="{appcast_version}"

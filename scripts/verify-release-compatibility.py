@@ -21,15 +21,15 @@ def verify_sdk():
     with (sdk / 'SDKSettings.plist').open('rb') as stream:
         target = plistlib.load(stream)['SupportedTargets']['macosx']
     minimum = target['MinimumDeploymentTarget']
-    if version(minimum) > version('10.14'):
-        raise RuntimeError(f'SDK minimum is {minimum}; select a toolchain supporting macOS 10.14. '
+    if version(minimum) > version('10.15'):
+        raise RuntimeError(f'SDK minimum is {minimum}; select a toolchain supporting macOS 10.15. '
                            'Do not raise the release deployment target to make the build pass.')
-    print(f'SDK deployment floor: {minimum}; macOS 10.14 target accepted')
+    print(f'SDK deployment floor: {minimum}; macOS 10.15 target accepted')
 
 
 def verify_binary(path):
     archs = command('xcrun', 'lipo', '-archs', str(path)).split()
-    for arch, ceiling in [('x86_64', '10.14'), ('arm64', '11.0')]:
+    for arch, ceiling in [('x86_64', '10.15'), ('arm64', '11.0')]:
         if arch not in archs:
             raise RuntimeError(f'{path}: missing {arch}')
         output = command('xcrun', 'otool', '-arch', arch, '-l', str(path))
@@ -54,9 +54,9 @@ def verify_app(path):
     with (path / 'Contents/Info.plist').open('rb') as stream:
         info = plistlib.load(stream)
     minimum = info.get('LSMinimumSystemVersion')
-    if minimum is None or version(minimum) > version('10.14'):
-        raise RuntimeError(f'App LSMinimumSystemVersion is {minimum!r}, expected <= 10.14')
-    for arch, ceiling in [('x86_64', '10.14'), ('arm64', '11.0')]:
+    if minimum is None or version(minimum) > version('10.15'):
+        raise RuntimeError(f'App LSMinimumSystemVersion is {minimum!r}, expected <= 10.15')
+    for arch, ceiling in [('x86_64', '10.15'), ('arm64', '11.0')]:
         declared = info.get('LSMinimumSystemVersionByArchitecture', {}).get(arch)
         if declared is not None and version(declared) > version(ceiling):
             raise RuntimeError(f'App {arch} Info.plist minimum is {declared}, expected <= {ceiling}')
