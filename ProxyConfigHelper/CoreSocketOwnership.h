@@ -30,3 +30,17 @@ static inline NSArray<NSNumber *> *ClashFXListeningPortsFromLsofOutput(NSString 
     }
     return [[ports allObjects] sortedArrayUsingSelector:@selector(compare:)];
 }
+
+// The core binds its proxy listeners as this user so they can be rebound as
+// soon as it exits. Inherited values are always discarded.
+static inline NSDictionary<NSString *, NSString *> *ClashFXCoreLaunchEnvironment(
+    NSDictionary<NSString *, NSString *> *inherited, uid_t clientUID, gid_t clientGID) {
+    NSMutableDictionary<NSString *, NSString *> *environment = [inherited mutableCopy] ?: [NSMutableDictionary dictionary];
+    [environment removeObjectForKey:@"CLASHFX_LISTENER_UID"];
+    [environment removeObjectForKey:@"CLASHFX_LISTENER_GID"];
+    if (clientUID != 0) {
+        environment[@"CLASHFX_LISTENER_UID"] = [NSString stringWithFormat:@"%u", clientUID];
+        environment[@"CLASHFX_LISTENER_GID"] = [NSString stringWithFormat:@"%u", clientGID];
+    }
+    return environment;
+}

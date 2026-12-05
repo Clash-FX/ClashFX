@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"github.com/metacubex/mihomo/adapter/inbound"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/constant/features"
 	"github.com/metacubex/mihomo/hub"
@@ -21,6 +22,9 @@ import (
 const recoverySelectionsConfigKey = "x-clashfx-recovery-selections"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == listenerChildFlag {
+		os.Exit(runListenerChild(os.Args[2:]))
+	}
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
@@ -86,6 +90,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	fmt.Fprintf(stdout, "mihomo-bin euid=%d uid=%d pid=%d\n", os.Geteuid(), os.Getuid(), os.Getpid())
+
+	if owner := listenerOwner(os.Getenv, os.Geteuid()); owner != nil {
+		executable, err := os.Executable()
+		if err != nil {
+			log.Warnln("Proxy listeners keep root ownership: %s", err)
+		} else {
+			inbound.SetSocketProvider(newListenerSocketProvider(executable, owner))
+			fmt.Fprintf(stdout, "mihomo-bin proxy listener owner uid=%d\n", owner.Uid)
+		}
+	}
 
 	if len(recoverySelections) > 0 {
 		executor.SetStartupRecoverySelections(recoverySelections)

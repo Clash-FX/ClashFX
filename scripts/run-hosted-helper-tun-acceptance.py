@@ -468,6 +468,7 @@ class AcceptanceHarness:
                 "approvedClientCoreTrust": False,
                 "unapprovedSameBundleIDRejected": False,
                 "rootImmutableCoreExecuted": False,
+                "listenerOwnerFromXPCClient": False,
                 "helperManagedCore": False,
                 "rapidHelperCoreLifecycle": False,
                 "invalidConfigPathFailure": False,
@@ -519,12 +520,13 @@ class AcceptanceHarness:
                                             "message": "cleanup verification did not pass"})
             self.exit_code = self.exit_code or 1
 
-    def rpc(self, operation, **values):
+    def rpc(self, operation, as_user=None, **values):
         request = {"operation": operation, **values}
         started = time.monotonic()
         try:
             completed = subprocess.run(
                 [str(self.probe_executable)],
+                **(as_user or {}),
                 input=json.dumps(request, separators=(",", ":")),
                 check=False,
                 capture_output=True,
@@ -2296,7 +2298,12 @@ printf '%s\\n' '{{"forbiddenDisplayMetadataRemoved":true,"unrelatedXattrRetained
         self.owned_core_source_path = str(self.probe_core)
         self.harness_config_paths.add(str(config_path))
         self.core_home_by_config[str(config_path)] = str(core_home)
-        start_result = self.rpc("startCore", binaryPath=str(self.probe_core),
+        # The app is not root: start this core from the runner user so the Helper
+        # has an unprivileged XPC identity to hand to the core.
+        client_user = {"user": int(os.environ["SUDO_UID"]), "group": int(os.environ["SUDO_GID"]),
+                       "extra_groups": []}
+        self.temp_root.chmod(0o711)
+        start_result = self.rpc("startCore", as_user=client_user, binaryPath=str(self.probe_core),
                                 configPath=str(config_path), homeDir=str(core_home))
         self.assertion("real Helper accepted the valid TUN core start request", start_result is None)
         status = self.rpc("coreStatus")
@@ -2329,6 +2336,13 @@ printf '%s\\n' '{{"forbiddenDisplayMetadataRemoved":true,"unrelatedXattrRetained
          route_observations, selected_route) = self.wait_for_tun_ready(
             endpoint, token, baseline_utuns, self.owned_launch_id, self.owned_core_pid)
         self.current_core_utuns = list(new_utuns)
+        core_log = Path(self.core_log_path).read_text(encoding="utf-8", errors="replace")
+        owner_line = f"mihomo-bin proxy listener owner uid={client_user['user']}"
+        self.assertion("Helper passed its XPC client's UID and the core created proxy listeners as that user",
+                       owner_line in core_log and "keeps the core's own ownership" not in core_log
+                       and "Listener owner process failed" not in core_log,
+                       {"expected": owner_line, "logPath": self.core_log_path})
+        self.report["coverage"]["listenerOwnerFromXPCClient"] = True
         self.report["coverage"]["helperManagedCore"] = True
         self.report["coverage"]["tunInterfaceAndRoutes"] = True
         self.report["core"].update({
