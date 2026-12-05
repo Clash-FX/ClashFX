@@ -1705,7 +1705,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
@@ -1760,7 +1760,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -1802,7 +1802,7 @@
 					"$(PROJECT_DIR)/ClashFX",
 					"$(PROJECT_DIR)/ClashFX/goClash",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				MARKETING_VERSION = 1.1.2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.clashfx.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1851,7 +1851,7 @@
 					"$(PROJECT_DIR)/ClashFX",
 					"$(PROJECT_DIR)/ClashFX/goClash",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				MARKETING_VERSION = 1.1.2.2;
 				OTHER_CODE_SIGN_FLAGS = "--timestamp";
 				PRODUCT_BUNDLE_IDENTIFIER = com.clashfx.app;
@@ -1871,7 +1871,7 @@
 				HEADER_SEARCH_PATHS = "$(inherited) $(SRCROOT)/Pods/Headers/Public $(SRCROOT)/Pods/Headers/Public/Yams $(SRCROOT)/Pods/Headers/Private $(SRCROOT)/Pods/Headers/Private/Yams";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @loader_path/../Frameworks";
 				LIBRARY_SEARCH_PATHS = "$(inherited) $(BUILT_PRODUCTS_DIR)/SwiftyJSON $(BUILT_PRODUCTS_DIR)/Yams";
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				PRODUCT_BUNDLE_IDENTIFIER = com.clashfx.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				OTHER_LDFLAGS = "$(inherited) -lSwiftyJSON -lYams";
@@ -1903,7 +1903,7 @@
 				HEADER_SEARCH_PATHS = "$(inherited) $(SRCROOT)/Pods/Headers/Public $(SRCROOT)/Pods/Headers/Public/Yams $(SRCROOT)/Pods/Headers/Private $(SRCROOT)/Pods/Headers/Private/Yams";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @loader_path/../Frameworks";
 				LIBRARY_SEARCH_PATHS = "$(inherited) $(BUILT_PRODUCTS_DIR)/SwiftyJSON $(BUILT_PRODUCTS_DIR)/Yams";
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				PRODUCT_BUNDLE_IDENTIFIER = com.clashfx.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				OTHER_LDFLAGS = "$(inherited) -lSwiftyJSON -lYams";
@@ -1938,7 +1938,7 @@
 				DEVELOPMENT_TEAM = WP562Z93Y4;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = "$(SRCROOT)/ProxyConfigHelper/Helper-Info.plist";
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				MARKETING_VERSION = 1.6;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -1971,7 +1971,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = "$(SRCROOT)/ProxyConfigHelper/Helper-Info.plist";
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				MARKETING_VERSION = 1.6;
 				MTL_FAST_MATH = YES;
 				OTHER_LDFLAGS = (

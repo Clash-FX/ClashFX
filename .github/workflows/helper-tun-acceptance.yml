@@ -119,7 +119,8 @@ jobs:
                       'systemProxyExactRestore', 'systemDNSExactRestore',
                       'productionSystemProxyManager', 'ClaudeProxyLockTransactionRollback',
                       'continuousRuntimeSwitches', 'runtimeConfigRollback', 'patchFailureRollback',
-                      'stableRuntimeEndpoints', 'rapidHelperCoreLifecycle', 'systemDNSResolverThroughTUN']
+                      'stableRuntimeEndpoints', 'rapidHelperCoreLifecycle', 'systemDNSResolverThroughTUN',
+                      'listenerOwnerFromXPCClient']
           missing = [name for name in expected if report.get('coverage', {}).get(name) is not True]
           assert report.get('status') == 'passed' and not missing, (report.get('status'), missing)
           assert not report.get('failures'), report.get('failures')

@@ -2,7 +2,7 @@
 """Exercise production startup/bridge callbacks with private in-memory dependencies.
 
 No App, Helper, core, system proxy, DNS, preferences or sockets are used. macOS
-12 is a harness-only compiler target; the application remains macOS 10.14.
+12 is a harness-only compiler target; the application remains macOS 10.15.
 """
 from pathlib import Path
 import argparse
