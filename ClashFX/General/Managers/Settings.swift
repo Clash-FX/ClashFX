@@ -205,6 +205,11 @@ enum Settings {
         NotificationCenter.default.post(name: menuBarSpeedAlignmentDidChange, object: alignment)
     }
 
+    /// Off by default: probes the selected nodes every 2 minutes and may clear
+    /// the DNS cache or reload the configuration when node hostnames stop resolving.
+    @UserDefault("nodeResolutionWatchdogEnabled", defaultValue: false)
+    static var nodeResolutionWatchdogEnabled: Bool
+
     @UserDefault("showFinalProxyNodeInMenu", defaultValue: false)
     static var showFinalProxyNodeInMenu: Bool {
         didSet {

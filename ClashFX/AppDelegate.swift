@@ -2962,6 +2962,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func runProxyPathWatchdogTick() {
+        guard Settings.nodeResolutionWatchdogEnabled else {
+            proxyPathWatchdogPolicy.reset()
+            return
+        }
         guard ownsRuntimeControl,
               ConfigManager.shared.isRunning,
               !isTerminating,

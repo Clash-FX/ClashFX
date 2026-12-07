@@ -978,3 +978,5 @@
 "Enter a valid host name." = "请输入有效的域名。";
 "No address returned. If this is a proxy node's server, nodes will fail until the upstream DNS answers; try clearing the DNS cache." = "没有返回地址。如果这是代理节点的服务器，在上游 DNS 恢复应答之前节点都会失败；可以尝试清除 DNS 缓存。";
 "Query failed (%@)." = "查询失败（%@）。";
+"Auto-check Proxy Node DNS" = "自动检查代理节点 DNS";
+"Every 2 minutes, test the selected nodes. If their host names stop resolving, clear the DNS cache and reload the configuration (at most once every 30 minutes). Off by default." = "每 2 分钟测试一次所选节点。如果节点域名无法解析，会清除 DNS 缓存并重载配置（最多每 30 分钟一次）。默认关闭。";

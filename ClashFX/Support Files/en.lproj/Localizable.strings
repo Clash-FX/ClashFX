@@ -940,3 +940,5 @@
 "Enter a valid host name." = "Enter a valid host name.";
 "No address returned. If this is a proxy node's server, nodes will fail until the upstream DNS answers; try clearing the DNS cache." = "No address returned. If this is a proxy node's server, nodes will fail until the upstream DNS answers; try clearing the DNS cache.";
 "Query failed (%@)." = "Query failed (%@).";
+"Auto-check Proxy Node DNS" = "Auto-check Proxy Node DNS";
+"Every 2 minutes, test the selected nodes. If their host names stop resolving, clear the DNS cache and reload the configuration (at most once every 30 minutes). Off by default." = "Every 2 minutes, test the selected nodes. If their host names stop resolving, clear the DNS cache and reload the configuration (at most once every 30 minutes). Off by default.";

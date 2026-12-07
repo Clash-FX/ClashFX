@@ -44,6 +44,7 @@ class GeneralSettingViewController: NSViewController {
         super.viewDidLoad()
         installDockIconToggle()
         installProxyMenuDisplayToggle()
+        installNodeResolutionWatchdogToggle()
         speedTestUrlField.stringValue = Settings.benchMarkUrl
         speedTestUrlField.placeholderString = Settings.defaultBenchmarkUrl
         benchmarkURLSaveButton.title = NSLocalizedString("Save", comment: "")
@@ -270,6 +271,33 @@ class GeneralSettingViewController: NSViewController {
         applicationSettingsStack.addArrangedSubview(container)
         container.widthAnchor.constraint(equalTo: applicationSettingsStack.widthAnchor).isActive = true
         hint.widthAnchor.constraint(equalTo: container.widthAnchor).isActive = true
+    }
+
+    private func installNodeResolutionWatchdogToggle() {
+        let button = NSButton(
+            checkboxWithTitle: NSLocalizedString("Auto-check Proxy Node DNS", comment: ""),
+            target: self,
+            action: #selector(toggleNodeResolutionWatchdog(_:))
+        )
+        button.state = Settings.nodeResolutionWatchdogEnabled ? .on : .off
+        let hint = NSTextField(wrappingLabelWithString: NSLocalizedString(
+            "Every 2 minutes, test the selected nodes. If their host names stop resolving, clear the DNS cache and reload the configuration (at most once every 30 minutes). Off by default.",
+            comment: ""
+        ))
+        hint.font = .systemFont(ofSize: 11)
+        hint.textColor = .secondaryLabelColor
+        button.setAccessibilityHelp(hint.stringValue)
+        let container = NSStackView(views: [button, hint])
+        container.orientation = .vertical
+        container.alignment = .leading
+        container.spacing = 4
+        applicationSettingsStack.addArrangedSubview(container)
+        container.widthAnchor.constraint(equalTo: applicationSettingsStack.widthAnchor).isActive = true
+        hint.widthAnchor.constraint(equalTo: container.widthAnchor).isActive = true
+    }
+
+    @objc private func toggleNodeResolutionWatchdog(_ sender: NSButton) {
+        Settings.nodeResolutionWatchdogEnabled = sender.state == .on
     }
 
     @objc private func toggleProxyMenuDisplay(_ sender: NSButton) {

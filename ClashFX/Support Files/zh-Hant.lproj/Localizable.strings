@@ -937,3 +937,5 @@
 "Enter a valid host name." = "請輸入有效的網域。";
 "No address returned. If this is a proxy node's server, nodes will fail until the upstream DNS answers; try clearing the DNS cache." = "沒有回傳位址。如果這是代理節點的伺服器，在上游 DNS 恢復回應之前節點都會失敗；可以嘗試清除 DNS 快取。";
 "Query failed (%@)." = "查詢失敗（%@）。";
+"Auto-check Proxy Node DNS" = "自動檢查代理節點 DNS";
+"Every 2 minutes, test the selected nodes. If their host names stop resolving, clear the DNS cache and reload the configuration (at most once every 30 minutes). Off by default." = "每 2 分鐘測試一次所選節點。如果節點網域無法解析，會清除 DNS 快取並重新載入設定（最多每 30 分鐘一次）。預設關閉。";

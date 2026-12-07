@@ -922,3 +922,5 @@
 "Enter a valid host name." = "有効なホスト名を入力してください。";
 "No address returned. If this is a proxy node's server, nodes will fail until the upstream DNS answers; try clearing the DNS cache." = "アドレスが返りませんでした。プロキシノードのサーバーの場合、上流 DNS が応答するまでノードは失敗します。DNS キャッシュの消去を試してください。";
 "Query failed (%@)." = "照会に失敗しました（%@）。";
+"Auto-check Proxy Node DNS" = "プロキシノードの DNS を自動確認";
+"Every 2 minutes, test the selected nodes. If their host names stop resolving, clear the DNS cache and reload the configuration (at most once every 30 minutes). Off by default." = "2 分ごとに選択中のノードをテストします。ホスト名を解決できなくなった場合は、DNS キャッシュを消去して設定を再読み込みします（30 分に 1 回まで）。既定ではオフです。";

@@ -922,3 +922,5 @@
 "Enter a valid host name." = "Введите корректное имя хоста.";
 "No address returned. If this is a proxy node's server, nodes will fail until the upstream DNS answers; try clearing the DNS cache." = "Адрес не возвращён. Если это сервер прокси-узла, узлы не будут работать, пока вышестоящий DNS не ответит; попробуйте очистить кэш DNS.";
 "Query failed (%@)." = "Запрос не выполнен (%@).";
+"Auto-check Proxy Node DNS" = "Автопроверка DNS прокси-узлов";
+"Every 2 minutes, test the selected nodes. If their host names stop resolving, clear the DNS cache and reload the configuration (at most once every 30 minutes). Off by default." = "Каждые 2 минуты проверяет выбранные узлы. Если их имена перестают разрешаться, очищает кэш DNS и перезагружает конфигурацию (не чаще раза в 30 минут). По умолчанию выключено.";
