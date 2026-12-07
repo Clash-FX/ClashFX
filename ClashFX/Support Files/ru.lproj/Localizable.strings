@@ -906,3 +906,19 @@
 "Proxy nodes are not responding. Check the network, or switch node or configuration." = "Прокси-узлы не отвечают. Проверьте сеть или переключите узел или конфигурацию.";
 
 "Proxy nodes are failing and the cause could not be determined. The DNS cache was cleared and the configuration reloaded, but the problem remains. Update the subscription or switch configuration." = "Прокси-узлы не работают, причину определить не удалось. Кэш DNS очищен, конфигурация перезагружена, но проблема сохраняется. Обновите подписку или переключите конфигурацию.";
+"DNS Diagnostics" = "Диагностика DNS";
+"DNS Diagnostics…" = "Диагностика DNS…";
+"The proxy core is not running." = "Ядро прокси не запущено.";
+"Ask the core's own DNS about a host name, for example a proxy node's server. An empty answer means the upstream DNS returned no address." = "Запросите DNS самого ядра об имени хоста, например о сервере прокси-узла. Пустой ответ означает, что вышестоящий DNS не вернул адрес.";
+"Host name, e.g. node.example.com" = "Имя хоста, например node.example.com";
+"Query" = "Запрос";
+"Flush DNS Cache" = "Очистить кэш DNS";
+"Flush Fake-IP Cache" = "Очистить кэш Fake-IP";
+"Close" = "Закрыть";
+"DNS cache cleared." = "Кэш DNS очищен.";
+"Could not clear the DNS cache." = "Не удалось очистить кэш DNS.";
+"Fake-IP cache cleared." = "Кэш Fake-IP очищен.";
+"Could not clear the Fake-IP cache." = "Не удалось очистить кэш Fake-IP.";
+"Enter a valid host name." = "Введите корректное имя хоста.";
+"No address returned. If this is a proxy node's server, nodes will fail until the upstream DNS answers; try clearing the DNS cache." = "Адрес не возвращён. Если это сервер прокси-узла, узлы не будут работать, пока вышестоящий DNS не ответит; попробуйте очистить кэш DNS.";
+"Query failed (%@)." = "Запрос не выполнен (%@).";

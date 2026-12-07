@@ -179,3 +179,42 @@ struct ProxyPathNotificationThrottle {
         return true
     }
 }
+
+/// Decides when the steady-state (non-wake) proxy-path check may escalate.
+///
+/// The wake ladder runs once, right after the system resumed. A node-hostname
+/// resolution fault can also appear mid-session (an upstream DoH server starts
+/// answering with empty results), so the same probe runs on a timer. Probing is
+/// cheap; escalation (flush, reload) is not, so it needs two consecutive
+/// failing verdicts, only applies to a node-resolution fault (a network outage
+/// or a dead node cannot be repaired from here), and is rate limited.
+struct ProxyPathWatchdogPolicy {
+    static let requiredConsecutiveFailures = 2
+
+    private let recoveryCooldown: TimeInterval
+    private var consecutiveFailures = 0
+    private var lastEscalation: Date?
+
+    init(recoveryCooldown: TimeInterval) {
+        self.recoveryCooldown = recoveryCooldown
+    }
+
+    /// Returns true when the caller should start the recovery ladder now.
+    mutating func shouldEscalate(verdict: ProxyPathVerdict, now: Date) -> Bool {
+        guard case .failing(.nodeResolution) = verdict else {
+            consecutiveFailures = 0
+            return false
+        }
+        consecutiveFailures += 1
+        guard consecutiveFailures >= Self.requiredConsecutiveFailures else { return false }
+        if let last = lastEscalation, now.timeIntervalSince(last) < recoveryCooldown { return false }
+        lastEscalation = now
+        consecutiveFailures = 0
+        return true
+    }
+
+    /// Forget accumulated failures (sleep, core restart, configuration switch).
+    mutating func reset() {
+        consecutiveFailures = 0
+    }
+}

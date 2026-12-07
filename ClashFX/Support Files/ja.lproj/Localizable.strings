@@ -906,3 +906,19 @@
 "Proxy nodes are not responding. Check the network, or switch node or configuration." = "プロキシノードが応答しません。ネットワークを確認するか、ノードまたは設定を切り替えてください。";
 
 "Proxy nodes are failing and the cause could not be determined. The DNS cache was cleared and the configuration reloaded, but the problem remains. Update the subscription or switch configuration." = "プロキシノードが失敗し続けており、原因を特定できません。DNS キャッシュを消去して設定を再読み込みしましたが、問題は解消していません。サブスクリプションを更新するか、設定を切り替えてください。";
+"DNS Diagnostics" = "DNS 診断";
+"DNS Diagnostics…" = "DNS 診断…";
+"The proxy core is not running." = "プロキシコアが実行されていません。";
+"Ask the core's own DNS about a host name, for example a proxy node's server. An empty answer means the upstream DNS returned no address." = "コア自身の DNS にホスト名（例：プロキシノードのサーバー）を問い合わせます。空の応答は上流 DNS がアドレスを返さなかったことを示します。";
+"Host name, e.g. node.example.com" = "ホスト名（例：node.example.com）";
+"Query" = "照会";
+"Flush DNS Cache" = "DNS キャッシュを消去";
+"Flush Fake-IP Cache" = "Fake-IP キャッシュを消去";
+"Close" = "閉じる";
+"DNS cache cleared." = "DNS キャッシュを消去しました。";
+"Could not clear the DNS cache." = "DNS キャッシュを消去できませんでした。";
+"Fake-IP cache cleared." = "Fake-IP キャッシュを消去しました。";
+"Could not clear the Fake-IP cache." = "Fake-IP キャッシュを消去できませんでした。";
+"Enter a valid host name." = "有効なホスト名を入力してください。";
+"No address returned. If this is a proxy node's server, nodes will fail until the upstream DNS answers; try clearing the DNS cache." = "アドレスが返りませんでした。プロキシノードのサーバーの場合、上流 DNS が応答するまでノードは失敗します。DNS キャッシュの消去を試してください。";
+"Query failed (%@)." = "照会に失敗しました（%@）。";

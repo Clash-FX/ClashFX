@@ -1958,10 +1958,39 @@ extension ApiRequest {
         }
     }
 
-    static func resetFakeIpCache() {
+    static func resetFakeIpCache(completion: ((Bool) -> Void)? = nil) {
         ApiRequest.req("/cache/fakeip/flush", method: .post).response { resp in
             Logger.log("flush fake ip: \(resp.response?.statusCode ?? -1)")
+            DispatchQueue.main.async { completion?(resp.response?.statusCode == 204 || resp.response?.statusCode == 200) }
         }
+    }
+
+    static func flushDNSCache(completion: @escaping (Bool) -> Void) {
+        ApiRequest.req("/cache/dns/flush", method: .post).response { resp in
+            Logger.log("[DNS Diagnostics] flush DNS cache: \(resp.response?.statusCode ?? -1)")
+            DispatchQueue.main.async { completion(resp.response?.statusCode == 204 || resp.response?.statusCode == 200) }
+        }
+    }
+
+    /// Asks the core's own resolver (the one traffic and node hostnames use).
+    /// The callback receives the parsed answer, or a short error description.
+    static func queryDNS(name: String, type: String, completion: @escaping (Result<DNSQueryResult, DNSQueryFailure>) -> Void) {
+        ApiRequest.req("/dns/query", method: .get, parameters: ["name": name, "type": type], timeoutInterval: 10)
+            .responseData { resp in
+                let result: Result<DNSQueryResult, DNSQueryFailure>
+                if let data = resp.data, let parsed = DNSDiagnostics.parseQueryResponse(data) {
+                    result = .success(parsed)
+                } else {
+                    let message = resp.data
+                        .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+                        .flatMap { $0["message"] as? String }
+                    result = .failure(DNSQueryFailure(
+                        statusCode: resp.response?.statusCode,
+                        message: message ?? resp.error?.localizedDescription ?? ""
+                    ))
+                }
+                DispatchQueue.main.async { completion(result) }
+            }
     }
 }
 
