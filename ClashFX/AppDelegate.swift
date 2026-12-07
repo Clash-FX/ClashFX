@@ -2617,6 +2617,46 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         var error: String?
     }
 
+    private var isNodeHostnameDNSPromptPending = false
+
+    /// The subscription resolves proxy node host names with its own DNS. Ask
+    /// once per distinct value before replacing it; "keep" is remembered too.
+    private func promptNodeHostnameDNSConfirmation(fingerprint: String, subscriptionValue: [String]) {
+        guard fingerprint != Settings.nodeHostnameDNSDeclinedFingerprint else {
+            Logger.log("[Node DNS] subscription resolver kept (previously declined)", level: .debug)
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, !self.isNodeHostnameDNSPromptPending, !self.isTerminating,
+                  fingerprint != Settings.nodeHostnameDNSDeclinedFingerprint else { return }
+            self.isNodeHostnameDNSPromptPending = true
+            let alert = NSAlert()
+            alert.alertStyle = .informational
+            alert.messageText = NSLocalizedString("Resolve Proxy Node Host Names with Public DNS?", comment: "")
+            alert.informativeText = String(
+                format: NSLocalizedString(
+                    "This subscription sets its own resolver for proxy node host names:\n%@\n\nReplace it with public DNS (%@)? If that resolver returns empty answers, every node stops connecting.",
+                    comment: ""
+                ),
+                subscriptionValue.joined(separator: ", "),
+                NodeHostnameDNSPolicy.publicResolvers.joined(separator: ", ")
+            )
+            alert.addButton(withTitle: NSLocalizedString("Use Public DNS", comment: ""))
+            alert.addButton(withTitle: NSLocalizedString("Keep Subscription DNS", comment: ""))
+            let response = alert.runModal()
+            self.isNodeHostnameDNSPromptPending = false
+            if response == .alertFirstButtonReturn {
+                Settings.nodeHostnameDNSConfirmedFingerprint = fingerprint
+                Logger.log("[Node DNS] user confirmed replacing the subscription's proxy-server-nameserver")
+                guard !self.isConfigUpdating else { return }
+                self.updateConfig(showNotification: false, showError: false)
+            } else {
+                Settings.nodeHostnameDNSDeclinedFingerprint = fingerprint
+                Logger.log("[Node DNS] user kept the subscription's proxy-server-nameserver")
+            }
+        }
+    }
+
     private func writeRuntimePatchedConfigIfNeeded(
         for configName: String,
         sourcePath: String,
@@ -2647,6 +2687,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
             var changed = applyProfileRuleDirectives(in: &root)
             changed = applyProfileMixin(to: &root) || changed
+
+            let nodeDNSDecision = NodeHostnameDNSPolicy.apply(
+                to: &root,
+                profileID: configName,
+                enabled: Settings.nodeHostnameDNSOverrideEnabled,
+                confirmedFingerprint: Settings.nodeHostnameDNSConfirmedFingerprint
+            )
+            switch nodeDNSDecision {
+            case .applied:
+                changed = true
+                Logger.log("[Node DNS] proxy-server-nameserver set to public resolvers for '\(configName)'")
+            case let .needsConfirmation(fingerprint, subscriptionValue):
+                // Candidate/validation patches (explicit output path) must not prompt.
+                if outputPath == nil {
+                    promptNodeHostnameDNSConfirmation(fingerprint: fingerprint, subscriptionValue: subscriptionValue)
+                }
+            case .alreadyApplied, .notApplicable:
+                break
+            }
 
             let measurementMethod = Settings.benchmarkMeasurementMethod
             changed = RuntimeBenchmarkSettingsPolicy.apply(

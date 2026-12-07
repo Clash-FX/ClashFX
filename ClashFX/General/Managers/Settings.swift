@@ -205,6 +205,19 @@ enum Settings {
         NotificationCenter.default.post(name: menuBarSpeedAlignmentDidChange, object: alignment)
     }
 
+    /// Off by default: resolve proxy node host names with public DNS instead of
+    /// the subscription's `proxy-server-nameserver` (see NodeHostnameDNSPolicy).
+    @UserDefault("nodeHostnameDNSOverrideEnabled", defaultValue: false)
+    static var nodeHostnameDNSOverrideEnabled: Bool
+
+    /// Fingerprint of the subscription value the user agreed to replace.
+    @UserDefault("nodeHostnameDNSConfirmedFingerprint", defaultValue: "")
+    static var nodeHostnameDNSConfirmedFingerprint: String
+
+    /// Fingerprint of a subscription value the user chose to keep; not asked again.
+    @UserDefault("nodeHostnameDNSDeclinedFingerprint", defaultValue: "")
+    static var nodeHostnameDNSDeclinedFingerprint: String
+
     /// Off by default: probes the selected nodes every 2 minutes and may clear
     /// the DNS cache or reload the configuration when node hostnames stop resolving.
     @UserDefault("nodeResolutionWatchdogEnabled", defaultValue: false)

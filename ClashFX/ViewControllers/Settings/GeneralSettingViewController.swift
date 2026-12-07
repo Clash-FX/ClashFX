@@ -45,6 +45,7 @@ class GeneralSettingViewController: NSViewController {
         installDockIconToggle()
         installProxyMenuDisplayToggle()
         installNodeResolutionWatchdogToggle()
+        installNodeHostnameDNSToggle()
         speedTestUrlField.stringValue = Settings.benchMarkUrl
         speedTestUrlField.placeholderString = Settings.defaultBenchmarkUrl
         benchmarkURLSaveButton.title = NSLocalizedString("Save", comment: "")
@@ -294,6 +295,39 @@ class GeneralSettingViewController: NSViewController {
         applicationSettingsStack.addArrangedSubview(container)
         container.widthAnchor.constraint(equalTo: applicationSettingsStack.widthAnchor).isActive = true
         hint.widthAnchor.constraint(equalTo: container.widthAnchor).isActive = true
+    }
+
+    private func installNodeHostnameDNSToggle() {
+        let button = NSButton(
+            checkboxWithTitle: NSLocalizedString("Resolve Proxy Node Host Names with Public DNS", comment: ""),
+            target: self,
+            action: #selector(toggleNodeHostnameDNS(_:))
+        )
+        button.state = Settings.nodeHostnameDNSOverrideEnabled ? .on : .off
+        let hint = NSTextField(wrappingLabelWithString: NSLocalizedString(
+            "Uses 223.5.5.5 and 119.29.29.29 for proxy node host names instead of the subscription's resolver, so an unreliable provider DNS cannot take every node down. If a subscription sets its own resolver, you are asked before it is replaced. Off by default.",
+            comment: ""
+        ))
+        hint.font = .systemFont(ofSize: 11)
+        hint.textColor = .secondaryLabelColor
+        button.setAccessibilityHelp(hint.stringValue)
+        let container = NSStackView(views: [button, hint])
+        container.orientation = .vertical
+        container.alignment = .leading
+        container.spacing = 4
+        applicationSettingsStack.addArrangedSubview(container)
+        container.widthAnchor.constraint(equalTo: applicationSettingsStack.widthAnchor).isActive = true
+        hint.widthAnchor.constraint(equalTo: container.widthAnchor).isActive = true
+    }
+
+    @objc private func toggleNodeHostnameDNS(_ sender: NSButton) {
+        Settings.nodeHostnameDNSOverrideEnabled = sender.state == .on
+        // Turning it on again should ask again for a value the user once kept.
+        if sender.state == .on { Settings.nodeHostnameDNSDeclinedFingerprint = "" }
+        sender.isEnabled = false
+        AppDelegate.shared.updateConfig(showNotification: false) { _ in
+            sender.isEnabled = true
+        }
     }
 
     @objc private func toggleNodeResolutionWatchdog(_ sender: NSButton) {
