@@ -279,6 +279,13 @@
 		D40800000000000000000003 /* BenchmarkSortAndColorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40800000000000000000001 /* BenchmarkSortAndColorTests.swift */; };
 		D40900000000000000000002 /* RuntimeBenchmarkSettingsPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40900000000000000000001 /* RuntimeBenchmarkSettingsPolicy.swift */; };
 		D40900000000000000000003 /* RuntimeBenchmarkSettingsPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40900000000000000000001 /* RuntimeBenchmarkSettingsPolicy.swift */; };
+		F0583EB323DA138F0ADE3268 /* DNSDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 010A8C7A18D148421A4E38A7 /* DNSDiagnostics.swift */; };
+		CEF5AB96BB6B5C67DD061879 /* DNSDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 010A8C7A18D148421A4E38A7 /* DNSDiagnostics.swift */; };
+		9912C471717F8A4BFFE95A01 /* DNSDiagnosticsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BD22A6BCDBDFF6245E30357 /* DNSDiagnosticsPanel.swift */; };
+		9F44C94DB4CA22DEBAF1C7EB /* DNSDiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B101DC8EBDB7AE8E1558DB9 /* DNSDiagnosticsTests.swift */; };
+		AEB55222448C087E0C982516 /* NodeHostnameDNSPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0218D5985E586B6B569424D /* NodeHostnameDNSPolicy.swift */; };
+		E04A8E6BD73823F6F004FC06 /* NodeHostnameDNSPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0218D5985E586B6B569424D /* NodeHostnameDNSPolicy.swift */; };
+		31D25EB0156573ABB621CA7C /* NodeHostnameDNSPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B06EFF888BB3D5F3503403 /* NodeHostnameDNSPolicyTests.swift */; };
 /* End PBXBuildFile section */
 
 
@@ -565,6 +572,11 @@
 		D40700000000000000000001 /* BenchmarkSettingsMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashFXTests/BenchmarkSettingsMigrationTests.swift; sourceTree = SOURCE_ROOT; };
 		D40800000000000000000001 /* BenchmarkSortAndColorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashFXTests/BenchmarkSortAndColorTests.swift; sourceTree = SOURCE_ROOT; };
 		D40900000000000000000001 /* RuntimeBenchmarkSettingsPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashFX/General/Managers/RuntimeBenchmarkSettingsPolicy.swift; sourceTree = SOURCE_ROOT; };
+		010A8C7A18D148421A4E38A7 /* DNSDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashFX/General/Utils/DNSDiagnostics.swift; sourceTree = SOURCE_ROOT; };
+		3BD22A6BCDBDFF6245E30357 /* DNSDiagnosticsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashFX/General/Utils/DNSDiagnosticsPanel.swift; sourceTree = SOURCE_ROOT; };
+		4B101DC8EBDB7AE8E1558DB9 /* DNSDiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashFXTests/DNSDiagnosticsTests.swift; sourceTree = SOURCE_ROOT; };
+		E0218D5985E586B6B569424D /* NodeHostnameDNSPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashFX/General/Utils/NodeHostnameDNSPolicy.swift; sourceTree = SOURCE_ROOT; };
+		B5B06EFF888BB3D5F3503403 /* NodeHostnameDNSPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClashFXTests/NodeHostnameDNSPolicyTests.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -723,6 +735,8 @@
 				B456364BB53970E29EC4D58F /* WakeRecoveryLadderPolicyTests.swift */,
 				597E154E0DB3CF517418050F /* ProxyServerIndexTests.swift */,
 				4222B585D264F24F1A26E01C /* ProxyPathHealthPolicyTests.swift */,
+				B5B06EFF888BB3D5F3503403 /* NodeHostnameDNSPolicyTests.swift */,
+				4B101DC8EBDB7AE8E1558DB9 /* DNSDiagnosticsTests.swift */,
 				4340A955A4C942F71A5846F4 /* HandoffDiagnosticsTests.swift */,
 				AC08599723920C1BAA112B24 /* WakeRecoveryLadderDriverTests.swift */,
 				708A385E376741B0AE829E9B /* RuntimeConfigApplyDiagnosticsTests.swift */,
@@ -756,6 +770,9 @@
 				491C250021BD55B900AB5D44 /* Utils */,
 				492C4868210EE6B9004554A0 /* ApiRequest.swift */,
 				DED000BA36BC973EA65FB123 /* ProxyPathSampler.swift */,
+				E0218D5985E586B6B569424D /* NodeHostnameDNSPolicy.swift */,
+				3BD22A6BCDBDFF6245E30357 /* DNSDiagnosticsPanel.swift */,
+				010A8C7A18D148421A4E38A7 /* DNSDiagnostics.swift */,
 			);
 			path = General;
 			sourceTree = "<group>";
@@ -1335,6 +1352,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				31D25EB0156573ABB621CA7C /* NodeHostnameDNSPolicyTests.swift in Sources */,
+				E04A8E6BD73823F6F004FC06 /* NodeHostnameDNSPolicy.swift in Sources */,
+				9F44C94DB4CA22DEBAF1C7EB /* DNSDiagnosticsTests.swift in Sources */,
+				CEF5AB96BB6B5C67DD061879 /* DNSDiagnostics.swift in Sources */,
 				A0CFFA07C45C4F11AE2A3D77 /* RuntimeConfigBaselinePolicy.swift in Sources */,
 				E224E46DB32CCCF4ADA7F692 /* PortOwnerProbe.swift in Sources */,
 				5A1C0DE0A11CE000000000A2 /* RuntimePortHandoffWaiter.swift in Sources */,
@@ -1431,6 +1452,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AEB55222448C087E0C982516 /* NodeHostnameDNSPolicy.swift in Sources */,
+				9912C471717F8A4BFFE95A01 /* DNSDiagnosticsPanel.swift in Sources */,
+				F0583EB323DA138F0ADE3268 /* DNSDiagnostics.swift in Sources */,
 				065DFBEA746245C7940EAA04 /* RuntimeConfigBaselinePolicy.swift in Sources */,
 				1877BFE54B427BE2E2A58EB0 /* PortOwnerProbe.swift in Sources */,
 				5A1C0DE0A11CE000000000A3 /* RuntimePortHandoffWaiter.swift in Sources */,

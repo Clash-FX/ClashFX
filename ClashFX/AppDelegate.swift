@@ -290,6 +290,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var wakeRecoveryGeneration = 0
     private var proxyPathNotificationThrottle = ProxyPathNotificationThrottle(interval: 30 * 60)
     private let proxyPathSampler = ProxyPathSampler()
+    private var proxyPathWatchdogPolicy = ProxyPathWatchdogPolicy(recoveryCooldown: 30 * 60)
+    private var proxyPathWatchdogTimer: Timer?
+    private var isProxyPathWatchdogProbing = false
+    private static let proxyPathWatchdogInterval: TimeInterval = 120
     private static let proxyPathCheckDelayAfterWake: TimeInterval = 8
     private let wakeRecoveryBreadcrumbLock = NSLock()
     private var wakeRecoveryBreadcrumbToken = 0
@@ -871,7 +875,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             name: .trayMenuSettingsChanged,
             object: nil
         )
+        RuntimeConfigValidationRunner.failureLogger = { Logger.log($0, level: .warning) }
         startEnhancedModeHealthMonitor()
+        startProxyPathWatchdog()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -964,6 +970,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         wakeRecoveryGeneration += 1
         enhancedModeHealthTimer?.invalidate()
         enhancedModeHealthTimer = nil
+        proxyPathWatchdogTimer?.invalidate()
+        proxyPathWatchdogTimer = nil
         // Fallback: TerminalCleanUpAction.run() already handles Enhanced Mode cleanup
         // in the normal quit path. This guard only fires if applicationWillTerminate
         // is reached without going through TerminalCleanUpAction (e.g. forced termination).
@@ -2609,6 +2617,47 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         var error: String?
     }
 
+    private var isNodeHostnameDNSPromptPending = false
+
+    /// The subscription resolves proxy node host names with its own DNS. Ask
+    /// once per distinct value before replacing it; "keep" is remembered too.
+    private func promptNodeHostnameDNSConfirmation(fingerprint: String, subscriptionValue: [String]) {
+        guard fingerprint != Settings.nodeHostnameDNSDeclinedFingerprint else {
+            Logger.log("[Node DNS] subscription resolver kept (previously declined)", level: .debug)
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, !self.isNodeHostnameDNSPromptPending, !self.isTerminating,
+                  fingerprint != Settings.nodeHostnameDNSDeclinedFingerprint else { return }
+            self.isNodeHostnameDNSPromptPending = true
+            let alert = NSAlert()
+            alert.alertStyle = .informational
+            alert.messageText = NSLocalizedString("Resolve Proxy Node Host Names with Public DNS?", comment: "")
+            alert.informativeText = String(
+                format: NSLocalizedString(
+                    "This subscription sets its own resolver for proxy node host names:\n%@\n\nReplace it with public DNS (%@)? If that resolver returns empty answers, every node stops connecting.",
+                    comment: ""
+                ),
+                subscriptionValue.joined(separator: ", "),
+                NodeHostnameDNSPolicy.publicResolvers.joined(separator: ", ")
+            )
+            alert.addButton(withTitle: NSLocalizedString("Use Public DNS", comment: ""))
+            alert.addButton(withTitle: NSLocalizedString("Keep Subscription DNS", comment: ""))
+            let response = alert.runModal()
+            self.isNodeHostnameDNSPromptPending = false
+            if response == .alertFirstButtonReturn {
+                Settings.nodeHostnameDNSConfirmedFingerprint = fingerprint
+                Logger.log("[Node DNS] user confirmed replacing the subscription's proxy-server-nameserver")
+                // The prompt usually appears while a reload is in flight; updateConfig
+                // queues the request in that case instead of dropping it.
+                self.updateConfig(showNotification: false, showError: false)
+            } else {
+                Settings.nodeHostnameDNSDeclinedFingerprint = fingerprint
+                Logger.log("[Node DNS] user kept the subscription's proxy-server-nameserver")
+            }
+        }
+    }
+
     private func writeRuntimePatchedConfigIfNeeded(
         for configName: String,
         sourcePath: String,
@@ -2639,6 +2688,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
             var changed = applyProfileRuleDirectives(in: &root)
             changed = applyProfileMixin(to: &root) || changed
+
+            let nodeDNSDecision = NodeHostnameDNSPolicy.apply(
+                to: &root,
+                profileID: configName,
+                enabled: Settings.nodeHostnameDNSOverrideEnabled,
+                confirmedFingerprint: Settings.nodeHostnameDNSConfirmedFingerprint
+            )
+            switch nodeDNSDecision {
+            case .applied:
+                changed = true
+                Logger.log("[Node DNS] proxy-server-nameserver set to public resolvers for '\(configName)'")
+            case let .needsConfirmation(fingerprint, subscriptionValue):
+                // Candidate/validation patches (explicit output path) must not prompt.
+                if outputPath == nil {
+                    promptNodeHostnameDNSConfirmation(fingerprint: fingerprint, subscriptionValue: subscriptionValue)
+                }
+            case .alreadyApplied, .notApplicable:
+                break
+            }
 
             let measurementMethod = Settings.benchmarkMeasurementMethod
             changed = RuntimeBenchmarkSettingsPolicy.apply(
@@ -2894,6 +2962,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         pendingWakeRecoveryWork?.cancel()
         pendingWakeRecoveryWork = nil
         wakeRecoveryGeneration += 1
+        proxyPathWatchdogPolicy.reset()
         Logger.log("[Proxy Path] system going to sleep; abandoning wake recovery (generation \(wakeRecoveryGeneration))", level: .warning)
     }
 
@@ -2933,6 +3002,52 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         pendingWakeRecoveryWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.wakeRecoveryDelay, execute: work)
+    }
+
+    /// Mid-session node-hostname resolution faults (an upstream DoH server that
+    /// starts answering with empty results) leave every node unusable while the
+    /// core and the DIRECT data plane look healthy. The wake ladder never runs
+    /// then, so probe the selected nodes on a timer and hand a node-resolution
+    /// verdict to the same ladder, rate limited by `ProxyPathWatchdogPolicy`.
+    private func startProxyPathWatchdog() {
+        proxyPathWatchdogTimer?.invalidate()
+        let timer = Timer.scheduledTimer(
+            withTimeInterval: Self.proxyPathWatchdogInterval,
+            repeats: true
+        ) { [weak self] _ in
+            self?.runProxyPathWatchdogTick()
+        }
+        timer.tolerance = 15
+        proxyPathWatchdogTimer = timer
+    }
+
+    private func runProxyPathWatchdogTick() {
+        guard Settings.nodeResolutionWatchdogEnabled else {
+            proxyPathWatchdogPolicy.reset()
+            return
+        }
+        guard ownsRuntimeControl,
+              ConfigManager.shared.isRunning,
+              !isTerminating,
+              !isRestarting,
+              !isConfigUpdating,
+              !isWakeEnhancedModeRestarting,
+              !isEnhancedModeRuntimeRecoveryPending,
+              !isProxyPathWatchdogProbing else { return }
+        isProxyPathWatchdogProbing = true
+        let generation = wakeRecoveryGeneration
+        proxyPathSampler.sample(configName: ConfigManager.selectConfigName) { [weak self] verdict, samples in
+            guard let self = self else { return }
+            self.isProxyPathWatchdogProbing = false
+            guard generation == self.wakeRecoveryGeneration, !self.isTerminating else { return }
+            if case .failing = verdict {
+                let detail = samples.map { "\(BenchmarkProbeDiagnostic.safeNodeLabel($0.leaf))=\($0.failure.map { "\($0)" } ?? "ok")" }
+                Logger.log("[Proxy Path] watchdog verdict \(verdict): \(detail.joined(separator: ", "))", level: .warning)
+            }
+            guard self.proxyPathWatchdogPolicy.shouldEscalate(verdict: verdict, now: Date()) else { return }
+            Logger.log("[Proxy Path] watchdog escalating node-resolution fault to recovery ladder", level: .warning)
+            self.runProxyPathRecovery(ProxyPathRecoveryLadder(generation: generation))
+        }
     }
 
     private func startEnhancedModeHealthMonitor() {
@@ -4445,6 +4560,10 @@ extension AppDelegate {
         }
     }
 
+    @objc private func actionDNSDiagnostics(_ sender: NSMenuItem) {
+        DNSDiagnosticsPanel.present()
+    }
+
     private func installLabHelpMenuItems() {
         guard let parent = helpMenuItem.submenu ?? helpMenuItem.menu else { return }
 
@@ -4454,6 +4573,13 @@ extension AppDelegate {
         )
         nodeDiagnostic.target = self
         parent.addItem(nodeDiagnostic)
+
+        let dnsDiagnostics = NSMenuItem(
+            title: NSLocalizedString("DNS Diagnostics…", comment: ""),
+            action: #selector(actionDNSDiagnostics(_:)), keyEquivalent: ""
+        )
+        dnsDiagnostics.target = self
+        parent.addItem(dnsDiagnostics)
 
         let sep = NSMenuItem.separator()
         parent.addItem(sep)

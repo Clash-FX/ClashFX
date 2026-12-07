@@ -906,3 +906,27 @@
 "Proxy nodes are not responding. Check the network, or switch node or configuration." = "Прокси-узлы не отвечают. Проверьте сеть или переключите узел или конфигурацию.";
 
 "Proxy nodes are failing and the cause could not be determined. The DNS cache was cleared and the configuration reloaded, but the problem remains. Update the subscription or switch configuration." = "Прокси-узлы не работают, причину определить не удалось. Кэш DNS очищен, конфигурация перезагружена, но проблема сохраняется. Обновите подписку или переключите конфигурацию.";
+"DNS Diagnostics" = "Диагностика DNS";
+"DNS Diagnostics…" = "Диагностика DNS…";
+"The proxy core is not running." = "Ядро прокси не запущено.";
+"Ask the core's own DNS about a host name, for example a proxy node's server. An empty answer means the upstream DNS returned no address." = "Запросите DNS самого ядра об имени хоста, например о сервере прокси-узла. Пустой ответ означает, что вышестоящий DNS не вернул адрес.";
+"Host name, e.g. node.example.com" = "Имя хоста, например node.example.com";
+"Query" = "Запрос";
+"Flush DNS Cache" = "Очистить кэш DNS";
+"Flush Fake-IP Cache" = "Очистить кэш Fake-IP";
+"Close" = "Закрыть";
+"DNS cache cleared." = "Кэш DNS очищен.";
+"Could not clear the DNS cache." = "Не удалось очистить кэш DNS.";
+"Fake-IP cache cleared." = "Кэш Fake-IP очищен.";
+"Could not clear the Fake-IP cache." = "Не удалось очистить кэш Fake-IP.";
+"Enter a valid host name." = "Введите корректное имя хоста.";
+"No address returned. If this is a proxy node's server, nodes will fail until the upstream DNS answers; try clearing the DNS cache." = "Адрес не возвращён. Если это сервер прокси-узла, узлы не будут работать, пока вышестоящий DNS не ответит; попробуйте очистить кэш DNS.";
+"Query failed (%@)." = "Запрос не выполнен (%@).";
+"Auto-check Proxy Node DNS" = "Автопроверка DNS прокси-узлов";
+"Every 2 minutes, test the selected nodes. If their host names stop resolving, clear the DNS cache and reload the configuration (at most once every 30 minutes). Off by default." = "Каждые 2 минуты проверяет выбранные узлы. Если их имена перестают разрешаться, очищает кэш DNS и перезагружает конфигурацию (не чаще раза в 30 минут). По умолчанию выключено.";
+"Resolve Proxy Node Host Names with Public DNS" = "Разрешать имена прокси-узлов через публичный DNS";
+"Uses 223.5.5.5 and 119.29.29.29 for proxy node host names instead of the subscription's resolver, so an unreliable provider DNS cannot take every node down. If a subscription sets its own resolver, you are asked before it is replaced. Off by default." = "Имена прокси-узлов разрешаются через 223.5.5.5 и 119.29.29.29 вместо резолвера подписки, поэтому нестабильный DNS провайдера не выведет из строя все узлы. Если подписка задаёт свой резолвер, перед заменой будет запрос. По умолчанию выключено.";
+"Resolve Proxy Node Host Names with Public DNS?" = "Разрешать имена прокси-узлов через публичный DNS?";
+"This subscription sets its own resolver for proxy node host names:\n%@\n\nReplace it with public DNS (%@)? If that resolver returns empty answers, every node stops connecting." = "Эта подписка задаёт собственный резолвер для имён прокси-узлов:\n%@\n\nЗаменить его публичным DNS (%@)? Если резолвер вернёт пустые ответы, все узлы перестанут подключаться.";
+"Use Public DNS" = "Использовать публичный DNS";
+"Keep Subscription DNS" = "Оставить DNS подписки";

@@ -1,3 +1,29 @@
+## ClashFX 1.1.12.1 (Lab)
+
+### 中文
+
+- 新增"帮助 → DNS 诊断…"：可以向内核自己的 DNS 查询任意域名（例如代理节点的服务器地址），查看返回的状态和地址，并一键清除 DNS 缓存或 Fake-IP 缓存，无需重启。空答案会给出明确提示。
+- 新增设置"用公共 DNS 解析代理节点域名"（默认关闭）。部分订阅把节点域名的解析交给自己的 DNS，当该 DNS 间歇返回空答案时，所有节点会同时连不上。开启后改用 223.5.5.5 和 119.29.29.29 解析节点域名；如果订阅自己设置了解析器，替换前会先询问，确认只对该订阅的该设置有效，订阅改动后会重新询问。
+- 新增设置"自动检查代理节点 DNS"（默认关闭）。开启后每 2 分钟测试一次所选节点，若连续两次判定为节点域名无法解析，会自动清除 DNS 缓存并重载配置（最多每 30 分钟一次）。网络中断或节点本身失效不会触发。
+- 配置校验失败时，日志现在会记录校验器的输出（已遮盖 URL 和凭据，并缩短家目录路径），便于排查。
+
+已知问题：切换订阅时偶发的"重载配置文件失败（exit code 1）"原因尚未查明，本版本只增加了排查用的日志，没有修复。
+
+本版本为实验性 Lab。以上改动通过了单元测试和 CI 构建，DNS 诊断窗口、两个设置开关、确认弹窗和自动检查的实际运行表现尚未做实机验证。
+
+### English
+
+- New Help → DNS Diagnostics…: ask the core's own DNS about any host name (for example a proxy node's server), see the status and addresses it returns, and clear the DNS cache or the Fake-IP cache in one click, without restarting. An empty answer is called out explicitly.
+- New setting "Resolve Proxy Node Host Names with Public DNS" (off by default). Some subscriptions leave node host-name resolution to their own DNS, and when that DNS intermittently returns empty answers every node stops connecting at once. When enabled, node host names are resolved through 223.5.5.5 and 119.29.29.29. If a subscription sets its own resolver you are asked before it is replaced; the confirmation applies only to that subscription's value and is asked again if the subscription changes it.
+- New setting "Auto-check Proxy Node DNS" (off by default). When enabled, the selected nodes are tested every 2 minutes; if node host names fail to resolve on two consecutive checks, the DNS cache is cleared and the configuration reloaded (at most once every 30 minutes). A network outage or a dead node does not trigger it.
+- When configuration validation fails, the log now records the validator's output (URLs and credentials redacted, home directory shortened) to make failures diagnosable.
+
+Known issue: the occasional "Failed to reload configuration (exit code 1)" when switching subscriptions is not yet root-caused. This build only adds the log needed to diagnose it and does not fix it.
+
+Experimental Lab release. These changes pass unit tests and the CI build. The DNS Diagnostics window, the two settings, the confirmation prompt and the auto-check's behaviour in a live session have not been verified on a real machine.
+
+---
+
 ## ClashFX 1.1.11.24 (Lab)
 
 ### 中文

@@ -906,3 +906,27 @@
 "Proxy nodes are not responding. Check the network, or switch node or configuration." = "プロキシノードが応答しません。ネットワークを確認するか、ノードまたは設定を切り替えてください。";
 
 "Proxy nodes are failing and the cause could not be determined. The DNS cache was cleared and the configuration reloaded, but the problem remains. Update the subscription or switch configuration." = "プロキシノードが失敗し続けており、原因を特定できません。DNS キャッシュを消去して設定を再読み込みしましたが、問題は解消していません。サブスクリプションを更新するか、設定を切り替えてください。";
+"DNS Diagnostics" = "DNS 診断";
+"DNS Diagnostics…" = "DNS 診断…";
+"The proxy core is not running." = "プロキシコアが実行されていません。";
+"Ask the core's own DNS about a host name, for example a proxy node's server. An empty answer means the upstream DNS returned no address." = "コア自身の DNS にホスト名（例：プロキシノードのサーバー）を問い合わせます。空の応答は上流 DNS がアドレスを返さなかったことを示します。";
+"Host name, e.g. node.example.com" = "ホスト名（例：node.example.com）";
+"Query" = "照会";
+"Flush DNS Cache" = "DNS キャッシュを消去";
+"Flush Fake-IP Cache" = "Fake-IP キャッシュを消去";
+"Close" = "閉じる";
+"DNS cache cleared." = "DNS キャッシュを消去しました。";
+"Could not clear the DNS cache." = "DNS キャッシュを消去できませんでした。";
+"Fake-IP cache cleared." = "Fake-IP キャッシュを消去しました。";
+"Could not clear the Fake-IP cache." = "Fake-IP キャッシュを消去できませんでした。";
+"Enter a valid host name." = "有効なホスト名を入力してください。";
+"No address returned. If this is a proxy node's server, nodes will fail until the upstream DNS answers; try clearing the DNS cache." = "アドレスが返りませんでした。プロキシノードのサーバーの場合、上流 DNS が応答するまでノードは失敗します。DNS キャッシュの消去を試してください。";
+"Query failed (%@)." = "照会に失敗しました（%@）。";
+"Auto-check Proxy Node DNS" = "プロキシノードの DNS を自動確認";
+"Every 2 minutes, test the selected nodes. If their host names stop resolving, clear the DNS cache and reload the configuration (at most once every 30 minutes). Off by default." = "2 分ごとに選択中のノードをテストします。ホスト名を解決できなくなった場合は、DNS キャッシュを消去して設定を再読み込みします（30 分に 1 回まで）。既定ではオフです。";
+"Resolve Proxy Node Host Names with Public DNS" = "プロキシノードのホスト名を公開 DNS で解決";
+"Uses 223.5.5.5 and 119.29.29.29 for proxy node host names instead of the subscription's resolver, so an unreliable provider DNS cannot take every node down. If a subscription sets its own resolver, you are asked before it is replaced. Off by default." = "プロキシノードのホスト名を、購読側のリゾルバではなく 223.5.5.5 と 119.29.29.29 で解決します。提供元の DNS が不安定でも全ノードが同時に使えなくなることを防ぎます。購読が独自のリゾルバを指定している場合は、置き換える前に確認します。既定ではオフです。";
+"Resolve Proxy Node Host Names with Public DNS?" = "プロキシノードのホスト名を公開 DNS で解決しますか？";
+"This subscription sets its own resolver for proxy node host names:\n%@\n\nReplace it with public DNS (%@)? If that resolver returns empty answers, every node stops connecting." = "この購読はプロキシノードのホスト名に独自のリゾルバを指定しています：\n%@\n\n公開 DNS（%@）に置き換えますか？そのリゾルバが空の応答を返すと、すべてのノードに接続できなくなります。";
+"Use Public DNS" = "公開 DNS を使う";
+"Keep Subscription DNS" = "購読の DNS を維持";

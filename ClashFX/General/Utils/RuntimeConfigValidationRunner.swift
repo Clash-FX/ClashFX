@@ -14,6 +14,21 @@ final class RuntimeConfigValidationOperation {
 }
 
 final class RuntimeConfigValidationRunner {
+    /// Receives one redacted line per failed validation. Installed by the app
+    /// (the test target does not link the logger), nil otherwise.
+    static var failureLogger: ((String) -> Void)?
+
+    /// One redacted, single-line, bounded log entry for a failed validation run.
+    /// Core errors may quote rules, names or URLs, so URLs and credentials are
+    /// redacted, the home directory is shortened, and the text is kept short.
+    static func failureLogLine(exitCode: Int32, output: String) -> String {
+        var text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let home = NSHomeDirectory()
+        if home.count > 1 { text = text.replacingOccurrences(of: home, with: "~") }
+        let detail = RuntimeConfigApplyDiagnostics.sanitize(text, maximumCharacters: 240)
+        return "[Config Validation] stage=validator_failed exit_code=\(exitCode) output=\(detail.isEmpty ? "<empty>" : detail)"
+    }
+
     private let binary: URL
     private let resourceDirectory: URL
     private let timeout: TimeInterval
@@ -423,9 +438,16 @@ private final class ValidationSession {
         lock.unlock()
 
         timeoutItem?.cancel()
-        let error = child.terminationStatus == 0
-            ? nil
-            : Self.describeFailure(exitCode: child.terminationStatus, output: output.string)
+        let error: String?
+        if child.terminationStatus == 0 {
+            error = nil
+        } else {
+            let rawOutput = output.string
+            error = Self.describeFailure(exitCode: child.terminationStatus, output: rawOutput)
+            // The user-facing text is deliberately terse; keep the validator's
+            // own (redacted, bounded) output so a failure can be diagnosed later.
+            RuntimeConfigValidationRunner.failureLogger?(RuntimeConfigValidationRunner.failureLogLine(exitCode: child.terminationStatus, output: rawOutput))
+        }
         dispatchCompletion(callback, error: error)
     }
 
