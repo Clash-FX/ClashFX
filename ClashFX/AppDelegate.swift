@@ -2648,7 +2648,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             if response == .alertFirstButtonReturn {
                 Settings.nodeHostnameDNSConfirmedFingerprint = fingerprint
                 Logger.log("[Node DNS] user confirmed replacing the subscription's proxy-server-nameserver")
-                guard !self.isConfigUpdating else { return }
+                // The prompt usually appears while a reload is in flight; updateConfig
+                // queues the request in that case instead of dropping it.
                 self.updateConfig(showNotification: false, showError: false)
             } else {
                 Settings.nodeHostnameDNSDeclinedFingerprint = fingerprint
