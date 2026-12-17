@@ -6,6 +6,25 @@
     <description>Most recent ClashFX updates</description>
     <language>en</language>
     <item>
+  <title>Version 1.1.12.2 (Lab)</title>
+  <description><![CDATA[
+    <h2>ClashFX v1.1.12.2 (Lab)</h2><h3>中文</h3><ul><li>内置 Mihomo 升级到 v1.19.34，支持 OpenVPN 出站配置。</li><li>修复在代理组子菜单点击「重测失败节点」时菜单自动关闭的问题。重测结果会直接更新在当前菜单中。</li></ul><h3>English</h3><ul><li>Updated bundled Mihomo to v1.19.34, adding support for OpenVPN outbounds.</li><li>Fixed Retry failed nodes so the open proxy group submenu stays visible and shows updated results.</li></ul>
+  ]]></description>
+  <pubDate>Thu, 17 Dec 2026 17:56:41 +0000</pubDate>
+  <sparkle:version>1001012002</sparkle:version>
+  <sparkle:shortVersionString>1.1.12.2</sparkle:shortVersionString>
+            <sparkle:channel>lab</sparkle:channel>
+          <sparkle:minimumSystemVersion>10.15</sparkle:minimumSystemVersion>
+  <enclosure
+    url="https://github.com/Clash-FX/ClashFX/releases/download/1.1.12.2/ClashFX.dmg"
+    sparkle:version="1001012002"
+    sparkle:shortVersionString="1.1.12.2"
+    sparkle:edSignature="7UAnBYsC5WPKtWZPmnmgWhn7ao3JquKemm6YaWTxB93pLdry6xKdzYOl20h5ujKv1g56POXNH4P4iTDdX/baCw=="
+    length="144401083"
+    type="application/x-apple-diskimage"
+  />
+</item>
+    <item>
   <title>Version 1.1.12.1 (Lab)</title>
   <description><![CDATA[
     <h2>ClashFX v1.1.12.1 (Lab)</h2><h3>中文</h3><ul><li>新增"帮助 → DNS 诊断…"：可以向内核自己的 DNS 查询任意域名（例如代理节点的服务器地址），查看返回的状态和地址，并一键清除 DNS 缓存或 Fake-IP 缓存，无需重启。空答案会给出明确提示。</li><li>新增设置"用公共 DNS 解析代理节点域名"（默认关闭）。部分订阅把节点域名的解析交给自己的 DNS，当该 DNS 间歇返回空答案时，所有节点会同时连不上。开启后改用 223.5.5.5 和 119.29.29.29 解析节点域名；如果订阅自己设置了解析器，替换前会先询问，确认只对该订阅的该设置有效，订阅改动后会重新询问。</li><li>新增设置"自动检查代理节点 DNS"（默认关闭）。开启后每 2 分钟测试一次所选节点，若连续两次判定为节点域名无法解析，会自动清除 DNS 缓存并重载配置（最多每 30 分钟一次）。网络中断或节点本身失效不会触发。</li><li>配置校验失败时，日志现在会记录校验器的输出（已遮盖 URL 和凭据，并缩短家目录路径），便于排查。</li></ul><h3>English</h3><ul><li>New Help → DNS Diagnostics…: ask the core's own DNS about any host name (for example a proxy node's server), see the status and addresses it returns, and clear the DNS cache or the Fake-IP cache in one click, without restarting. An empty answer is called out explicitly.</li><li>New setting "Resolve Proxy Node Host Names with Public DNS" (off by default). Some subscriptions leave node host-name resolution to their own DNS, and when that DNS intermittently returns empty answers every node stops connecting at once. When enabled, node host names are resolved through 223.5.5.5 and 119.29.29.29. If a subscription sets its own resolver you are asked before it is replaced; the confirmation applies only to that subscription's value and is asked again if the subscription changes it.</li><li>New setting "Auto-check Proxy Node DNS" (off by default). When enabled, the selected nodes are tested every 2 minutes; if node host names fail to resolve on two consecutive checks, the DNS cache is cleared and the configuration reloaded (at most once every 30 minutes). A network outage or a dead node does not trigger it.</li><li>When configuration validation fails, the log now records the validator's output (URLs and credentials redacted, home directory shortened) to make failures diagnosable.</li></ul>
