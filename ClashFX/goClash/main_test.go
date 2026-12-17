@@ -197,8 +197,9 @@ func TestURLTestHonorsExactToleranceBoundary(t *testing.T) {
 	current := newControlledURLTestProxy("current", 10)
 	candidate := newControlledURLTestProxy("candidate", 30)
 	proxyMap := map[string]C.Proxy{
-		"current":   current,
-		"candidate": candidate,
+		"current":    current,
+		"candidate":  candidate,
+		"COMPATIBLE": A.NewProxy(outbound.NewCompatible()),
 	}
 
 	parsed, err := OG.ParseProxyGroup(map[string]any{
