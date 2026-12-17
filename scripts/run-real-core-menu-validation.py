@@ -25,7 +25,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ClashFX/goClash"))
-from core_overlay import core_modfile  # noqa: E402
+from core_overlay import EXPECTED_MIHOMO_VERSION, core_modfile  # noqa: E402
 
 
 def system_snapshot():
@@ -45,11 +45,13 @@ def main():
     before = system_snapshot()
     (directory / "before.json").write_text(json.dumps(before, indent=2))
     binary = directory / "clashfx-validation-core"
-    build_env = dict(os.environ, CGO_ENABLED="0", GOMAXPROCS="2")
+    core_version = EXPECTED_MIHOMO_VERSION.removeprefix("v")
+    build_env = dict(os.environ, CGO_ENABLED="1", GOMAXPROCS="2")
     fixture_env = dict(build_env)
     with core_modfile() as modfile, (directory / "build.log").open("w") as log:
+        ldflags = f"-linkmode=external -X github.com/metacubex/mihomo/constant.Version={core_version}"
         subprocess.run(["go", "build", f"-modfile={modfile}", "-trimpath", "-tags", "with_gvisor",
-                        "-ldflags", "-X github.com/metacubex/mihomo/constant.Version=1.19.24",
+                        "-ldflags", ldflags,
                         "-o", str(binary), "./mihomo-bin/"],
                        cwd=ROOT / "ClashFX/goClash", env=build_env, stdout=log, stderr=subprocess.STDOUT,
                        check=True, timeout=300)
@@ -320,7 +322,7 @@ def main():
         print(f"Isolated core PID {core.pid}, version {version}, loopback listeners ready", flush=True)
         manifest = directory / "manifest.json"
         manifest.write_text(json.dumps({"endpoint": endpoint, "origin": origin, "secret": token,
-                                        "corePID": core.pid, "version": version}, indent=2))
+                                        "corePID": core.pid, "expectedVersion": core_version}, indent=2))
         test_env = dict(os.environ, CLASHFX_REAL_CORE_MANIFEST=str(manifest),
                         TEST_RUNNER_CLASHFX_REAL_CORE_MANIFEST=str(manifest))
         command = ["xcodebuild", "-workspace", "ClashFX.xcworkspace", "-scheme", "ClashFX",

@@ -25,12 +25,13 @@ from core_inbound_access_overlay import patch_inbound_access_state
 from core_route_lifecycle_overlay import patch_route_lifecycle
 from core_auth_store_overlay import patch_auth_store
 from core_listener_owner_overlay import patch_listener_owner
+from core_certstore_overlay import MODULE as CERTSTORE_MODULE, VERSION as CERTSTORE_VERSION, patch_certstore
 
 
 SING_MODULE = "github.com/metacubex/sing"
-EXPECTED_SING_VERSION = "v0.5.7"
+EXPECTED_SING_VERSION = "v0.5.9"
 MIHOMO_MODULE = "github.com/metacubex/mihomo"
-EXPECTED_MIHOMO_VERSION = "v1.19.24"
+EXPECTED_MIHOMO_VERSION = "v1.19.34"
 MODULE_ROOT = pathlib.Path(__file__).resolve().parent
 ORIGINAL_IS_CLOSED = (
     "return IsMulti(err, io.EOF, net.ErrClosed, io.ErrClosedPipe, os.ErrClosed, "
@@ -52,7 +53,7 @@ PATCHED_URL_TEST = """func (u *URLTest) URLTest(ctx context.Context, url string,
 	defer u.fastSingle.Reset()
 	return u.GroupBase.URLTest(ctx, u.testUrl, expectedStatus)
 }"""
-ROUTE_PROXIES_SOURCE_SHA256 = "06226532477195683dce8f8ff6bc5657f322a26521cd7ee52c257e52579ce246"
+ROUTE_PROXIES_SOURCE_SHA256 = "c7c9dda23ca63c046377a987bf98d31e3351127e2cd9de56015c47e680a3661c"
 PROBE_DIAGNOSTIC_IMPORTS = '''import (
 	"context"
 	"crypto/x509"
@@ -362,7 +363,7 @@ func TestClashFXDelayHandlerTimeoutEnvelope(t *testing.T) {
 }
 '''
 QUEUE_SOURCE_SHA256 = "dce56d5c8e57c4a5df35c2960ced52ee19b4441864e9908692c3321be84e71de"
-INBOUND_LISTENER_SOURCE_SHA256 = "0e059b1be9994fb8c4fbb8efe7bc03add9c797a284562114212a6a4c683019fd"
+INBOUND_LISTENER_SOURCE_SHA256 = "1a11cda3fb4a87875d817fe29f1e79973cb8cb6eeccc0ae5e22db15df1277758"
 ROUTE_CONFIGS_SOURCE_SHA256 = "dc8bc7f031f292d1cbd9deede0b01c169689c9070fcc767aa81e402b7e41c018"
 ORIGINAL_QUEUE_POP = """func (q *Queue[T]) Pop() (head T) {
 	if len(q.items) == 0 {
@@ -840,7 +841,7 @@ PATCHED_CONFIGS_APPLY = """\texecutor.ApplyConfig(cfg, force)
 \t}
 \trender.NoContent(w, r)"""
 CACHEFILE_SOURCE_SHA256 = {
-    "component/profile/cachefile/cache.go": "42dff0ec9817dd1abef1d50192e99e012b34cf49b0a6fab897b8fcec2061dc95",
+    "component/profile/cachefile/cache.go": "cf48b5ba8d034847073c189a755b63bfbce43e1d1e0cebe3c2ce72267fd8cb65",
     "component/profile/cachefile/storage.go": "7d4d232edd115890457605a217eb0a790d1a68d13084f8b0e92903ad6c1be4dc",
     "component/profile/cachefile/etag.go": "6b98227e3a921db09563b1713d3b533440aa1a656d8154142b14517efca19ab9",
     "component/profile/cachefile/subscriptioninfo.go": "b5ed8f0f109ec8f28c70309800fc6b6c1bce8ff577fc323fd900e6cff9f1a24c",
@@ -1053,7 +1054,7 @@ func (c *CacheFile) deleteStorageLocked(key string) {
     )
 
 
-DNS_SERVER_SOURCE_SHA256 = "322c9390c917161c924776806920472153bf46d4f154e26cd7c478cfc05a1dff"
+DNS_SERVER_SOURCE_SHA256 = "a825b81da408052892bbc5333525e39a79eff5113895ae63cc0bcc60442d763b"
 PATCHED_DNS_SERVER_SOURCE = r"""package dns
 
 import (
@@ -1061,7 +1062,7 @@ import (
     "net"
     "sync"
 
-    "github.com/metacubex/mihomo/adapter/inbound"
+    C "github.com/metacubex/mihomo/constant"
     "github.com/metacubex/mihomo/common/sockopt"
     "github.com/metacubex/mihomo/component/resolver"
     "github.com/metacubex/mihomo/log"
@@ -1084,7 +1085,12 @@ type Server struct {
     udpDone <-chan struct{}
 }
 
-func (s *Server) ServeDNS(w D.ResponseWriter, r *D.Msg) {
+type serverHandler struct {
+    *Server
+    isUDP bool
+}
+
+func (s serverHandler) ServeDNS(w D.ResponseWriter, r *D.Msg) {
     s.serviceLock.RLock()
     service := s.service
     s.serviceLock.RUnlock()
@@ -1101,6 +1107,7 @@ func (s *Server) ServeDNS(w D.ResponseWriter, r *D.Msg) {
         _ = w.WriteMsg(m)
         return
     }
+    if s.isUDP { msg.Truncate(resolver.RequestUDPSize(r)) }
     msg.Compress = true
     _ = w.WriteMsg(msg)
 }
@@ -1113,7 +1120,7 @@ func (s *Server) SetService(service resolver.Service) {
 
 // ReCreateServer owns publication and shutdown. It waits for the DNS library's
 // started notification so an immediate suspend cannot miss a pending listener.
-func ReCreateServer(addr string, service resolver.Service) {
+func ReCreateServer(addr string, lc C.InboundListenConfig, service resolver.Service) {
     serverLifecycle.Lock()
     defer serverLifecycle.Unlock()
     if addr == address && service != nil {
@@ -1134,16 +1141,16 @@ func ReCreateServer(addr string, service resolver.Service) {
     }
     server.SetService(nil)
     address = ""
-    if addr == "" || service == nil { return }
+    if addr == "" || lc == nil || service == nil { return }
     _, port, err := net.SplitHostPort(addr)
     if port == "0" || port == "" || err != nil { return }
 
-    packet, err := inbound.ListenPacket("udp", addr)
+    packet, err := lc.ListenPacket(context.Background(), "udp", addr)
     if err != nil {
         log.Errorln("Start DNS server(UDP) error: %s", err.Error())
         return
     }
-    listener, err := inbound.Listen("tcp", addr)
+    listener, err := lc.Listen(context.Background(), "tcp", addr)
     if err != nil {
         _ = packet.Close()
         log.Errorln("Start DNS server(TCP) error: %s", err.Error())
@@ -1153,8 +1160,8 @@ func ReCreateServer(addr string, service resolver.Service) {
         log.Warnln("Failed to Reuse UDP Address: %s", err)
     }
     current := &Server{service: service}
-    current.udpServer = &D.Server{Addr: addr, PacketConn: packet, Handler: current}
-    current.tcpServer = &D.Server{Addr: addr, Listener: listener, Handler: current}
+    current.udpServer = &D.Server{Addr: addr, PacketConn: packet, Handler: serverHandler{Server: current, isUDP: true}}
+    current.tcpServer = &D.Server{Addr: addr, Listener: listener, Handler: serverHandler{Server: current}}
     server = current
     address = addr
     start := func(protocol string, dnsServer *D.Server) (bool, <-chan struct{}) {
@@ -1290,6 +1297,20 @@ def _patch_probe_diagnostics(mihomo_root: pathlib.Path) -> None:
             "review the ClashFX probe diagnostics overlay"
         )
 
+    # Preserve the pre-upgrade API for clients that request provider nodes by name.
+    if original.count("proxies := tunnel.Proxies()") != 2:
+        raise RuntimeError("Pinned proxy route lookup/list shape changed")
+    original = original.replace("proxies := tunnel.Proxies()", "proxies := proxiesWithProviders()")
+    original += """
+func proxiesWithProviders() map[string]C.Proxy {
+    all := make(map[string]C.Proxy)
+    for name, proxy := range tunnel.Proxies() { all[name] = proxy }
+    for _, provider := range tunnel.Providers() {
+        for _, proxy := range provider.Proxies() { all[proxy.Name()] = proxy }
+    }
+    return all
+}
+"""
     source = _replace_once(
         original,
         '''import (
@@ -1402,6 +1423,7 @@ def core_modfile() -> Iterator[str]:
     # directory yet. Download the pinned module before asking Go for its path.
     sing_source_module = _resolve_module(SING_MODULE, EXPECTED_SING_VERSION)
     mihomo_source_module = _resolve_module(MIHOMO_MODULE, EXPECTED_MIHOMO_VERSION)
+    certstore_source_module = _resolve_module(CERTSTORE_MODULE, CERTSTORE_VERSION)
 
     sing_source = sing_source_module / "common" / "exceptions" / "error.go"
     sing_original = sing_source.read_text(encoding="utf-8")
@@ -1438,6 +1460,10 @@ def core_modfile() -> Iterator[str]:
             encoding="utf-8",
         )
 
+        certstore_replacement_module = workaround_root / "certstore"
+        shutil.copytree(certstore_source_module, certstore_replacement_module)
+        patch_certstore(certstore_replacement_module)
+
         mihomo_replacement_module = workaround_root / "mihomo"
         shutil.copytree(mihomo_source_module, mihomo_replacement_module)
         mihomo_replacement = (
@@ -1466,7 +1492,8 @@ def core_modfile() -> Iterator[str]:
         modfile.write_text(
             (MODULE_ROOT / "go.mod").read_text(encoding="utf-8") +
             f"\nreplace {SING_MODULE} => ./.clashfx-core-workaround/sing\n" +
-            f"replace {MIHOMO_MODULE} => ./.clashfx-core-workaround/mihomo\n",
+            f"replace {MIHOMO_MODULE} => ./.clashfx-core-workaround/mihomo\n" +
+            f"replace {CERTSTORE_MODULE} => ./.clashfx-core-workaround/certstore\n",
             encoding="utf-8",
         )
         shutil.copy2(MODULE_ROOT / "go.sum", temp_dir / "clashfx.sum")

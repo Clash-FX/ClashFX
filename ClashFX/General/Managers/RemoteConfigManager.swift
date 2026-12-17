@@ -155,7 +155,7 @@ class RemoteConfigManager {
     /// Dreamacro/clash-based client without SS-2022 support. ClashFX ships a
     /// mihomo-based core, so using a Clash Meta UA requests the full rules profile
     /// those providers expose to compatible clients.
-    private static let subscriptionUserAgent = "clash.meta/v1.19.24"
+    private static let subscriptionUserAgent = "clash.meta/v1.19.34"
 
     @discardableResult
     static func getRemoteConfigData(config: RemoteConfigModel, complete: @escaping ((String?, String?, [AnyHashable: Any]?) -> Void)) -> DataRequest? {

@@ -15,29 +15,29 @@ import stat
 import subprocess
 
 SOURCE_SHA256 = {
-    "listener/http/server.go": "11abf03c6fb5fb65693eabe86f720693b0ff8b40671582fd23632b6e6a800f65",
-    "listener/socks/tcp.go": "7b6bd10275d37b3bc51fc8d76a7a8b848421731ef99570d8f3f95392974f55be",
-    "listener/socks/udp.go": "e4c54ef3e240f169c732db9d9c2cd908d9d2a7f7c62cb00c18e9bc0d30082e60",
-    "listener/mixed/mixed.go": "e3c9d7b9cdeed8c36b04ca72de870ed8c3d07c780665294df4843732c83669a2",
+    "listener/http/server.go": "421297167a40ef3cc090d3d0939680971d5f7d6eb121c64c596880ed7c8ecd28",
+    "listener/socks/tcp.go": "61d411da10f090208e6c1f14cd06487a7b48458dc6011a45cd88a9950b1dfe41",
+    "listener/socks/udp.go": "2c629a54fdc4b11e8549b75ae7b0efae1370b0d12ec3b56317c11207a816cf3c",
+    "listener/mixed/mixed.go": "dcc7a92d339611f5c173f1c533db4e21c496ef8effc15374f7889dbec388eb18",
     "listener/redir/tcp.go": "b5d5864387a6075efdc212ba4cf79eb07b9b7f4b9c1d8fda38f8bbeb0f8eb321",
 }
 
 REPLACEMENTS = {
     "listener/http/server.go": [
-        ('l, err := inbound.Listen("tcp", config.Listen)',
-         'l, err := inbound.ListenProxy("tcp", config.Listen)'),
+        ('l, err := lc.Listen(context.Background(), "tcp", config.Listen)',
+         'l, err := inbound.ListenProxyWithConfig(lc, "tcp", config.Listen)'),
     ],
     "listener/socks/tcp.go": [
-        ('l, err := inbound.Listen("tcp", config.Listen)',
-         'l, err := inbound.ListenProxy("tcp", config.Listen)'),
+        ('l, err := lc.Listen(context.Background(), "tcp", config.Listen)',
+         'l, err := inbound.ListenProxyWithConfig(lc, "tcp", config.Listen)'),
     ],
     "listener/socks/udp.go": [
-        ('l, err := inbound.ListenPacket("udp", addr)',
-         'l, err := inbound.ListenPacketProxy("udp", addr)'),
+        ('l, err := lc.ListenPacket(context.Background(), "udp", config.Listen)',
+         'l, err := inbound.ListenPacketProxyWithConfig(lc, "udp", config.Listen)'),
     ],
     "listener/mixed/mixed.go": [
-        ('l, err := inbound.Listen("tcp", config.Listen)',
-         'l, err := inbound.ListenProxy("tcp", config.Listen)'),
+        ('l, err := lc.Listen(context.Background(), "tcp", config.Listen)',
+         'l, err := inbound.ListenProxyWithConfig(lc, "tcp", config.Listen)'),
     ],
     "listener/redir/tcp.go": [
         ('l, err := net.Listen("tcp", addr)',
@@ -63,11 +63,13 @@ APPLY_MARKS = {
 PROVIDER_SOURCE = '''package inbound
 
 import (
+	"context"
 	"net"
 	"os"
 	"sync/atomic"
 
 	"github.com/metacubex/mihomo/component/keepalive"
+	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/log"
 )
 
@@ -147,11 +149,16 @@ func providedStream(network, address string, tfo bool) (listener net.Listener, o
 }
 
 // ListenProxy is Listen for a proxy listener.
-func ListenProxy(network, address string) (net.Listener, error) {
+func ListenProxyWithConfig(lc C.InboundListenConfig, network, address string) (net.Listener, error) {
 	if listener, ok := providedStream(network, address, Tfo()); ok {
 		return listener, nil
 	}
-	return Listen(network, address)
+	return lc.Listen(context.Background(), network, address)
+}
+
+// ListenProxy preserves the default-listener convenience API.
+func ListenProxy(network, address string) (net.Listener, error) {
+    return ListenProxyWithConfig(NewListenConfig(), network, address)
 }
 
 // ListenProxyPlain is net.Listen for a proxy listener.
@@ -163,7 +170,7 @@ func ListenProxyPlain(network, address string) (net.Listener, error) {
 }
 
 // ListenPacketProxy is ListenPacket for a proxy listener.
-func ListenPacketProxy(network, address string) (net.PacketConn, error) {
+func ListenPacketProxyWithConfig(lc C.InboundListenConfig, network, address string) (net.PacketConn, error) {
 	var conn net.PacketConn
 	if provide(network, address, Tfo(), func(file *os.File) (err error) {
 		conn, err = net.FilePacketConn(file)
@@ -171,7 +178,11 @@ func ListenPacketProxy(network, address string) (net.PacketConn, error) {
 	}) {
 		return conn, nil
 	}
-	return ListenPacket(network, address)
+	return lc.ListenPacket(context.Background(), network, address)
+}
+// ListenPacketProxy preserves the default-listener convenience API.
+func ListenPacketProxy(network, address string) (net.PacketConn, error) {
+    return ListenPacketProxyWithConfig(NewListenConfig(), network, address)
 }
 '''
 
@@ -189,6 +200,8 @@ def patch_listener_owner(root: pathlib.Path) -> None:
             if source.count(old) != 1:
                 raise RuntimeError(f"Pinned proxy listener shape changed: {relative}")
             source = source.replace(old, new, 1)
+        if relative != "listener/redir/tcp.go":
+            source = source.replace('\t"context"\n', "", 1)
         if relative == "listener/redir/tcp.go" and '"net"\n' not in source:
             raise RuntimeError("Pinned redir imports changed")
         patched[path] = source

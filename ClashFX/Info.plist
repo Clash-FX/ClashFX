@@ -135,6 +135,6 @@
 	<key>SUFeedURL</key>
 	<string>https://clash-fx.github.io/ClashFX/appcast.xml</string>
 	<key>coreVersion</key>
-	<string>1.19.21</string>
+	<string>1.19.34</string>
 </dict>
 </plist>

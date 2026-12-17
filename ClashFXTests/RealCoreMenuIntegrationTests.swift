@@ -489,7 +489,7 @@ final class RealCoreMenuIntegrationTests: XCTestCase {
         }
 
         let version = try call(endpoint, "version")
-        XCTAssertEqual(version["version"] as? String, "1.19.24")
+        XCTAssertEqual(version["version"] as? String, try XCTUnwrap(manifest["expectedVersion"] as? String))
         let configs = try call(endpoint, "configs")
         XCTAssertEqual((configs["tun"] as? [String: Any])?["enable"] as? Bool, false)
         XCTAssertEqual(configs["allow-lan"] as? Bool, false)

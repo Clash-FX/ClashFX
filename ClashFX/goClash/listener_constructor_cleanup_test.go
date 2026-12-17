@@ -28,7 +28,7 @@ func TestMihomoMultiAddressConstructorCleanup(t *testing.T) {
 			Listen: listen,
 			Cipher: "none",
 			Udp:    true,
-		}, nil, constructorAdditions()...)
+		}, inbound.NewListenConfig(), nil, constructorAdditions()...)
 		if err != nil {
 			return nil, err
 		}
@@ -41,7 +41,7 @@ func TestMihomoMultiAddressConstructorCleanup(t *testing.T) {
 				Username: "constructor-cleanup-test",
 				UUID:     "00000000-0000-4000-8000-000000000001",
 			}},
-		}, nil, constructorAdditions()...)
+		}, inbound.NewListenConfig(), nil, constructorAdditions()...)
 		if err != nil {
 			return nil, err
 		}
@@ -53,7 +53,7 @@ func TestMihomoMultiAddressConstructorCleanup(t *testing.T) {
 			Token:       []string{"constructor-cleanup-test"},
 			Certificate: certificate,
 			PrivateKey:  privateKey,
-		}, nil, constructorAdditions()...)
+		}, inbound.NewListenConfig(), nil, constructorAdditions()...)
 		if err != nil {
 			return nil, err
 		}
