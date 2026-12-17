@@ -144,7 +144,7 @@ jobs:
         mkdir -p /tmp/dmg_temp
         cp -R ClashFX.app /tmp/dmg_temp/
         ln -s /Applications /tmp/dmg_temp/Applications
-        hdiutil create -volname "ClashFX" -srcfolder /tmp/dmg_temp -ov -format UDZO -imagekey zlib-level=6 -fs HFS+ -size 300m ClashFX.dmg
+        hdiutil create -volname "ClashFX" -srcfolder /tmp/dmg_temp -ov -format UDZO -imagekey zlib-level=6 -fs HFS+ ClashFX.dmg
         rm -rf /tmp/dmg_temp
         hdiutil verify ClashFX.dmg
         DMG_VERIFY_DIR=$(mktemp -d /tmp/clashfx-dmg-verify.XXXXXX)
