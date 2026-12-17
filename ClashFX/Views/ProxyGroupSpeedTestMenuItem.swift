@@ -87,6 +87,9 @@ class ProxyGroupSpeedTestMenuItem: NSMenuItem {
             keyEquivalent: ""
         )
         item.target = self
+        item.view = ProxyGroupSpeedTestMenuItemView(item.title) { [weak self] in
+            self?.retryFailedBenchmarks()
+        }
         return item
     }()
 
@@ -375,7 +378,8 @@ class ProxyGroupSpeedTestMenuItem: NSMenuItem {
     }
 
     @objc private func retryFailedBenchmarks() {
-        guard testType == .benchmark, !isBenchmarkInteractionBusy,
+        guard retryFailedNodesMenuItem.isEnabled, !retryFailedNodesMenuItem.isHidden,
+              !isBenchmarkInteractionBusy,
               !AppDelegate.shared.isEnhancedModeTransitionInProgress else { return }
         (view as? ProxyGroupSpeedTestMenuItemView)?.startBenchmark(retryingFailures: true)
     }
@@ -686,11 +690,14 @@ extension ProxyGroupSpeedTestMenuItem: ProxyGroupMenuHighlightDelegate {
             !isBenchmarkInteractionBusy
                 && !AppDelegate.shared.isEnhancedModeTransitionInProgress
                 && item == self
+        (retryFailedNodesMenuItem.view as? MenuItemBaseView)?.isHighlighted =
+            retryFailedNodesMenuItem.isEnabled && item === retryFailedNodesMenuItem
     }
 }
 
 private class ProxyGroupSpeedTestMenuItemView: MenuItemBaseView {
     private let label: NSTextField
+    private let clickAction: (() -> Void)?
     private var interactionRefreshTimer: Timer?
 
     fileprivate var isBusy = false {
@@ -708,7 +715,8 @@ private class ProxyGroupSpeedTestMenuItemView: MenuItemBaseView {
         }
     }
 
-    init(_ title: String) {
+    init(_ title: String, clickAction: (() -> Void)? = nil) {
+        self.clickAction = clickAction
         label = NSTextField(labelWithString: title)
         label.font = type(of: self).labelFont
         label.sizeToFit()
@@ -799,6 +807,11 @@ private class ProxyGroupSpeedTestMenuItemView: MenuItemBaseView {
     }
 
     override func didClickView() {
+        if let clickAction {
+            guard enclosingMenuItem?.isEnabled == true else { return }
+            clickAction()
+            return
+        }
         guard let speedTestItem = enclosingMenuItem as? ProxyGroupSpeedTestMenuItem else { return }
         speedTestItem.updateBenchmarkInteractionPresentation()
         guard !speedTestItem.isBenchmarkInteractionBusy,

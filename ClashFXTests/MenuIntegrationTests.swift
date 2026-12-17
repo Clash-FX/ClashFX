@@ -242,7 +242,8 @@ final class MenuIntegrationTests: XCTestCase {
 
         Settings.benchmarkMode = .complete
         MihomoMenuURLProtocol.replies[MihomoMenuURLProtocol.key("Leaf-B", urlA)] = .init(body: ["delay": 118])
-        XCTAssertTrue(try NSApp.sendAction(XCTUnwrap(retryItem.action), to: retryItem.target, from: retryItem))
+        let retryView = try XCTUnwrap(retryItem.view as? MenuItemBaseView)
+        retryView.didClickView()
         XCTAssertTrue(retryItem.isHidden)
         XCTAssertFalse(retryItem.isEnabled)
         finish(menu)
