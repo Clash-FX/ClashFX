@@ -1808,7 +1808,7 @@ func stopBuiltinListenersForSuspend() {
 // while leaving the resolver module state available for configuration work.
 // startDefaultCoreWithCache rebuilds DNS through executor.ApplyConfig on resume.
 func closeBuiltinDNSListener() {
-	mihomoDNS.ReCreateServer("", nil)
+	mihomoDNS.ReCreateServer("", nil, nil)
 }
 
 //export clashReopenCacheDB

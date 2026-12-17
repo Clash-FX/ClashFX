@@ -11,9 +11,9 @@ import subprocess
 
 
 LISTENER_CONSTRUCTOR_SOURCE_SHA256 = {
-    "listener/sing_shadowsocks/server.go": "53271df34a3fc29ea9d5f0692778c3c47037dddf695accdf380c560e836d77fa",
-    "listener/sing_vmess/server.go": "ded54fbaffa58de208a7ae0465fa2d64feb3bbc94403961c6de5e0eb2a76822a",
-    "listener/tuic/server.go": "84fb41ac691fac96c67657eb39e4d9cd6e2f9b349eeaf0c5177805116fcf54a6",
+    "listener/sing_shadowsocks/server.go": "27fd84a0931503a29df4ec3d1deae71160d2565e6fffe83383e2cbcc2f65a593",
+    "listener/sing_vmess/server.go": "67b1d2d343f8def5b6242539a00c9d3295c6c522b651a662180bd748a624aae8",
+    "listener/tuic/server.go": "4e0784d25c49fe267cfd1fb644eb953ce8e9f331fe7c257b6c5799308a6667dc",
 }
 
 
@@ -119,8 +119,8 @@ def patch_listener_constructor_cleanup(mihomo_root: str | os.PathLike[str]) -> N
     relative_path = "listener/sing_vmess/server.go"
     source = _replace_once(
         originals[relative_path],
-        "func New(config LC.VmessServer, tunnel C.Tunnel, additions ...inbound.Addition) (sl *Listener, err error) {",
-        """func New(config LC.VmessServer, tunnel C.Tunnel, additions ...inbound.Addition) (*Listener, error) {
+        "func New(config LC.VmessServer, lc C.InboundListenConfig, tunnel C.Tunnel, additions ...inbound.Addition) (sl *Listener, err error) {",
+        """func New(config LC.VmessServer, lc C.InboundListenConfig, tunnel C.Tunnel, additions ...inbound.Addition) (*Listener, error) {
 \tvar sl *Listener
 \tvar err error
 \tconstructorSucceeded := false""",
@@ -157,6 +157,20 @@ def patch_listener_constructor_cleanup(mihomo_root: str | os.PathLike[str]) -> N
         "\treturn sl, nil\n}",
         "\tconstructorSucceeded = true\n\treturn sl, nil\n}",
         "VMess listener ownership commit",
+    )
+    source = _replace_once(
+        source,
+        """			l, err = mekya.Listen(context.Background(), l, config.MekyaConfig.Build())
+			if err != nil {
+				return nil, err
+			}""",
+        """			underlying := l
+			l, err = mekya.Listen(context.Background(), l, config.MekyaConfig.Build())
+			if err != nil {
+				_ = underlying.Close()
+				return nil, err
+			}""",
+        "VMess Mekya listener failure cleanup",
     )
     patched[relative_path] = _gofmt(source, relative_path)
 

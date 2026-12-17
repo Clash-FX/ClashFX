@@ -6,7 +6,7 @@ import pathlib
 import stat
 import subprocess
 
-SOURCE_SHA256 = "0ee018452ed05a5ba0c83c89843a5c930574810dbaca472f06820dedf13f98b9"
+SOURCE_SHA256 = "01724bd82002cf80b85448ef664ca53a7cb82f529ccf2b7f4a6383282768d256"
 
 
 def patch_route_lifecycle(root: pathlib.Path) -> None:

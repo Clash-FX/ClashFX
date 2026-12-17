@@ -1,3 +1,21 @@
+## ClashFX 1.1.12.2 (Lab)
+
+### 中文
+
+- 内置 Mihomo 升级到 v1.19.34，支持 OpenVPN 出站配置。
+- 修复在代理组子菜单点击「重测失败节点」时菜单自动关闭的问题。重测结果会直接更新在当前菜单中。
+
+最低系统要求为 macOS 10.15，Apple Silicon 为 macOS 11。此次隔离验证在 Apple Silicon 上进行。
+
+### English
+
+- Updated bundled Mihomo to v1.19.34, adding support for OpenVPN outbounds.
+- Fixed Retry failed nodes so the open proxy group submenu stays visible and shows updated results.
+
+The minimum system version is macOS 10.15 on Intel and macOS 11 on Apple Silicon. Isolated validation was performed on Apple Silicon.
+
+---
+
 ## ClashFX 1.1.12.1 (Lab)
 
 ### 中文

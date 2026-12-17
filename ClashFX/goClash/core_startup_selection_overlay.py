@@ -8,7 +8,7 @@ import subprocess
 import hashlib
 
 
-EXPECTED_SELECTOR_SOURCE_SHA256 = "c2e14f742300745a1811bd5ef5e47fd9e990252fa77af2f63a5daf7c4ba2b6ec"
+EXPECTED_SELECTOR_SOURCE_SHA256 = "db50ca838305e1fef4cad4b1d2a070b7043af6a61ef1192bf5516cb9553b6019"
 
 
 def _replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -359,7 +359,9 @@ func selectorRecoveryTestProxy(name string) C.Proxy {
 }
 
 func newSelectorRecoveryTestSelector(provider P.ProxyProvider) *Selector {
-	return NewSelector(&GroupCommonOption{Name: "RECOVERY"}, []P.ProxyProvider{provider})
+	selector, err := NewSelector(GroupCommonOption{Name: "RECOVERY"}, SelectorOption{}, selectorRecoveryTestProxy("REJECT"), []P.ProxyProvider{provider})
+	if err != nil { panic(err) }
+	return selector
 }
 
 func TestSelectorRecoverySelectionFailsClosedForRemovedProviderCandidate(t *testing.T) {

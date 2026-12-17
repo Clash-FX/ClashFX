@@ -12,7 +12,7 @@ import subprocess
 
 TPROXY_CONSTRUCTOR_SOURCE_SHA256 = {
     "listener/tproxy/tproxy.go": "791a046fa0f811f3b529bc8e43b2cc9729bd7cdcfa7d7e9c2d35600235a29e00",
-    "listener/tproxy/udp.go": "57329c789e9eca5e74fa957c6973a2757093d9bec156f1f18a8b0d9090c29f5e",
+    "listener/tproxy/udp.go": "a047ea414c4ae6f5ca2565488ec86126221df070dc0b7e48e1fc72313a6b48bb",
 }
 
 

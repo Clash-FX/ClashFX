@@ -65,7 +65,7 @@
                 </textField>
                 <textField verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="E9e-v6-Y8P">
                     <rect key="frame" x="88" y="0.0" width="250" height="21"/>
-                    <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" placeholderString="mihomo/1.19.24" sendsActionOnEndEditing="YES" borderStyle="bezel" drawsBackground="YES" id="lkd-xf-cGe">
+                    <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" placeholderString="mihomo/1.19.34" sendsActionOnEndEditing="YES" borderStyle="bezel" drawsBackground="YES" id="lkd-xf-cGe">
                         <font key="font" metaFont="system"/>
                         <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
                         <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>

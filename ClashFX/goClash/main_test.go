@@ -17,6 +17,7 @@ import (
 	"time"
 
 	A "github.com/metacubex/mihomo/adapter"
+	"github.com/metacubex/mihomo/adapter/inbound"
 	"github.com/metacubex/mihomo/adapter/outbound"
 	OG "github.com/metacubex/mihomo/adapter/outboundgroup"
 	P "github.com/metacubex/mihomo/adapter/provider"
@@ -151,10 +152,13 @@ func TestURLTestRecomputesSelectionAfterAllCandidatesFinish(t *testing.T) {
 	}
 	defer proxyProvider.Close()
 
-	group := OG.NewURLTest(
-		&OG.GroupCommonOption{Name: "auto", URL: testURL},
-		[]CP.ProxyProvider{proxyProvider},
+	group, err := OG.NewURLTest(
+		OG.GroupCommonOption{Name: "auto", URL: testURL},
+		OG.URLTestOption{}, firstProxy, []CP.ProxyProvider{proxyProvider},
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := group.URLTest(context.Background(), testURL, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -193,8 +197,9 @@ func TestURLTestHonorsExactToleranceBoundary(t *testing.T) {
 	current := newControlledURLTestProxy("current", 10)
 	candidate := newControlledURLTestProxy("candidate", 30)
 	proxyMap := map[string]C.Proxy{
-		"current":   current,
-		"candidate": candidate,
+		"current":    current,
+		"candidate":  candidate,
+		"COMPATIBLE": A.NewProxy(outbound.NewCompatible()),
 	}
 
 	parsed, err := OG.ParseProxyGroup(map[string]any{
@@ -1098,7 +1103,7 @@ func TestCloseBuiltinDNSListenerReleasesLoopbackTCPAndUDP(t *testing.T) {
 
 	resolvers := mihomoDNS.NewResolver(mihomoDNS.Config{})
 	mapper := mihomoDNS.NewEnhancer(mihomoDNS.EnhancerConfig{EnhancedMode: C.DNSNormal})
-	mihomoDNS.ReCreateServer(address, mihomoDNS.NewService(resolvers.Resolver, mapper))
+	mihomoDNS.ReCreateServer(address, inbound.NewListenConfig(), mihomoDNS.NewService(resolvers.Resolver, mapper))
 	t.Cleanup(closeBuiltinDNSListener)
 
 	waitForMihomoDNSReady(t, address)
@@ -1187,7 +1192,7 @@ func TestMihomoProxyBootstrapUsesGeneralLocalResolverAfterFallback(t *testing.T)
 				}
 				mapper := mihomoDNS.NewEnhancer(mihomoDNS.EnhancerConfig{EnhancedMode: C.DNSNormal})
 				listen := dnsProfile["listen"].(string)
-				mihomoDNS.ReCreateServer(listen, mihomoDNS.NewService(resolvers.Resolver, mapper))
+				mihomoDNS.ReCreateServer(listen, inbound.NewListenConfig(), mihomoDNS.NewService(resolvers.Resolver, mapper))
 				waitForMihomoDNSReady(t, listen)
 
 				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -1303,7 +1308,7 @@ func TestImmediateDNSRecreationSuspensionReleasesBothListeners(t *testing.T) {
 		t.Fatal("no DNS lifecycle fixture port available")
 	}
 	for i := 0; i < 20; i++ {
-		mihomoDNS.ReCreateServer(net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), service)
+		mihomoDNS.ReCreateServer(net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), inbound.NewListenConfig(), service)
 		closeBuiltinDNSListener()
 		if !checkDNSPortAvailable(port) {
 			t.Fatalf("immediate suspension left DNS port %d occupied", port)
