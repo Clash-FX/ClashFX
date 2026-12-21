@@ -6638,22 +6638,21 @@ extension AppDelegate {
                 guard self.isCurrentEnhancedModeLaunch(context) else { ready(false); return }
                 // mihomo's REST server can answer /configs while listeners are still being created,
                 // returning port=0. Require port>0 so the GUI never observes that transient.
-                let listenersUp: Bool = {
-                    guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-                          let data = data,
-                          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-                    else { return false }
-                    let mixed = (json["mixed-port"] as? NSNumber)?.intValue ?? 0
-                    let httpPort = (json["port"] as? NSNumber)?.intValue ?? 0
-                    guard mixed > 0 || httpPort > 0,
-                          let tun = json["tun"] as? [String: Any],
-                          tun["enable"] as? Bool == true else { return false }
-                    return self.hasUsableEnhancedTunInterface(expectedDevice: tun["device"] as? String)
-                }()
-
+                let status = (response as? HTTPURLResponse)?.statusCode
+                let api = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                let apiReady = status == 200 && api != nil
+                let proxyConfigured = ["mixed-port", "port"].contains {
+                    ((api?[$0] as? NSNumber)?.intValue ?? 0) > 0
+                }
+                let tun = api?["tun"] as? [String: Any]
+                let tunEnabled = tun?["enable"] as? Bool == true
+                let interfaceReady = tunEnabled && self.hasUsableEnhancedTunInterface(expectedDevice: tun?["device"] as? String)
+                let summary = "http=\(status ?? -1) api=\(apiReady) proxyConfigured=\(proxyConfigured) " +
+                    "tunEnabled=\(tunEnabled) interface=\(interfaceReady)"
                 self.completeExternalCoreReadinessProbe(
                     context: context,
-                    apiTunInterfaceReady: listenersUp,
+                    apiTunInterfaceReady: apiReady && proxyConfigured && interfaceReady,
+                    apiSummary: summary,
                     ready: ready
                 )
             }
@@ -6663,6 +6662,7 @@ extension AppDelegate {
     private func completeExternalCoreReadinessProbe(
         context: EnhancedModeLaunchContext,
         apiTunInterfaceReady: Bool,
+        apiSummary: String,
         ready: @escaping (Bool) -> Void
     ) {
         let readinessHelper = captureCoreReadinessHelper()
@@ -6674,7 +6674,7 @@ extension AppDelegate {
             let ownership = self.currentCoreOwnsExpectedListeners(context, using: readinessHelper)
             let ownedByCurrentLaunch = ownership == .ready
             let dnsResponses = ownedByCurrentLaunch
-                ? self.expectedEnhancedDNSPortResponses(context.dnsPort, host: context.dnsHost)
+                ? self.probeEnhancedDNS(context.dnsPort, host: context.dnsHost)
                 : nil
             let dnsReady = EnhancedModeDNSReadinessPolicy.launchProtocolReady(
                 ownsCurrentLaunchListeners: ownedByCurrentLaunch,
@@ -6716,7 +6716,7 @@ extension AppDelegate {
                         let dnsProbe: String
                         switch ownership {
                         case .ready:
-                            dnsProbe = dnsResponses != nil ? "responded" : "no valid response"
+                            dnsProbe = "udp=\(dnsResponses?.udp != nil) tcp=\(dnsResponses?.tcp != nil)"
                         case .missingProxyPorts:
                             dnsProbe = "listener set is incomplete"
                         case .notCurrentLaunch:
@@ -6737,9 +6737,13 @@ extension AppDelegate {
                         self.waitForExternalCore(context: context, ready: ready)
                     }
                 } else {
-                    Logger.log("External core listeners not ready after bounded startup deadline", level: .error)
+                    let transports = ownedByCurrentLaunch
+                        ? "udp=\(dnsResponses?.udp != nil) tcp=\(dnsResponses?.tcp != nil)"
+                        : "dnsProbe=skipped"
+                    let details = "\(apiSummary) ownership=\(ownership) dnsPort=\(context.dnsPort) \(transports)"
+                    Logger.log("External core listeners not ready after bounded startup deadline: \(details)", level: .error)
                     self.captureExternalCoreDiagnostic(
-                        reason: "launch \(context.launchID) API/TUN/DNS not ready on controller port \(context.apiPort)"
+                        reason: "launch \(context.launchID) controller=\(context.apiPort) \(details)"
                     ) {
                         guard self.isCurrentEnhancedModeLaunch(context) else { ready(false); return }
                         self.waitForExternalCoreFinalCheck(context: context, ready: ready)
@@ -6784,7 +6788,7 @@ extension AppDelegate {
                     let ownership = self.currentCoreOwnsExpectedListeners(context, using: readinessHelper)
                     let ownsListeners = ownership == .ready
                     let dnsResponses = ownsListeners
-                        ? self.expectedEnhancedDNSPortResponses(context.dnsPort, host: context.dnsHost)
+                        ? self.probeEnhancedDNS(context.dnsPort, host: context.dnsHost)
                         : nil
                     let dnsReady = EnhancedModeDNSReadinessPolicy.launchProtocolReady(
                         ownsCurrentLaunchListeners: ownsListeners,
@@ -7156,13 +7160,17 @@ extension AppDelegate {
     private func expectedEnhancedDNSPortResponses(
         _ port: Int, host: String = "127.0.0.1"
     ) -> (udp: EnhancedModeDNSReadinessPolicy.Response, tcp: EnhancedModeDNSReadinessPolicy.Response)? {
+        guard let responses = probeEnhancedDNS(port, host: host),
+              let udp = responses.udp, let tcp = responses.tcp else { return nil }
+        return (udp, tcp)
+    }
+
+    private func probeEnhancedDNS(
+        _ port: Int, host: String
+    ) -> (udp: EnhancedModeDNSReadinessPolicy.Response?, tcp: EnhancedModeDNSReadinessPolicy.Response?)? {
         guard port > 0 else { return nil }
         let transactionID = UInt16.random(in: UInt16.min ... UInt16.max)
-        let question: [UInt8] = [
-            UInt8(transactionID >> 8), UInt8(transactionID & 0xff), 1, 0, 0, 1, 0, 0, 0, 0, 0, 0,
-            7, 101, 120, 97, 109, 112, 108, 101, 3, 99, 111, 109, 0, 0, 1, 0, 1
-        ]
-
+        let question = EnhancedModeDNSReadinessPolicy.localQuestion(transactionID: transactionID)
         func query(type: Int32, payload: [UInt8]) -> EnhancedModeDNSReadinessPolicy.Response? {
             guard let response = BoundedDNSProbe.query(host: host, port: port, type: type, payload: payload) else { return nil }
             return EnhancedModeDNSReadinessPolicy.parseResponse(
@@ -7170,14 +7178,12 @@ extension AppDelegate {
             )
         }
 
-        guard let udp = query(type: SOCK_DGRAM, payload: question),
-              let tcp = query(type: SOCK_STREAM, payload: question),
-              udp.hasResponseFlag,
-              tcp.hasResponseFlag else { return nil }
-        if udp.responseCode != tcp.responseCode || udp.answerCount != tcp.answerCount {
+        let udp = query(type: SOCK_DGRAM, payload: question)
+        let tcp = query(type: SOCK_STREAM, payload: question)
+        if let udp, let tcp, udp.responseCode != tcp.responseCode || udp.answerCount != tcp.answerCount {
             Logger.log("Enhanced DNS UDP/TCP responses differ (rcode/answer count)", level: .warning)
         }
-        return (udp, tcp)
+        return (udp?.hasResponseFlag == true ? udp : nil, tcp?.hasResponseFlag == true ? tcp : nil)
     }
 
     private func hasUsableEnhancedTunInterface(expectedDevice: String?) -> Bool {
