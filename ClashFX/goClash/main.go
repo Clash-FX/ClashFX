@@ -1899,6 +1899,9 @@ func writeEnhancedConfig(configPath, outputPath, excludeRaw string, mtuParam uin
 		dns = map[string]interface{}{}
 	}
 	dns["enable"] = true
+	if err := configureLocalDNSProbe(dns); err != nil {
+		return C.CString("error:" + err.Error())
+	}
 	if len(domains) > 0 {
 		dns["fake-ip-filter"] = mergeInterfaceSlice(dns["fake-ip-filter"], domains)
 	}
