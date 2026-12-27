@@ -266,6 +266,19 @@ enum EnhancedModeDNSReadinessPolicy {
         let hasResponseFlag: Bool
     }
 
+    // The generated TUN profile handles this name locally. External health
+    // remains a separate post-launch check.
+    static func localQuestion(transactionID: UInt16) -> [UInt8] {
+        var bytes: [UInt8] = [
+            UInt8(transactionID >> 8), UInt8(transactionID & 0xff), 1, 0, 0, 1, 0, 0, 0, 0, 0, 0
+        ]
+        for label in "clashfx-probe.invalid".split(separator: ".") {
+            bytes.append(UInt8(label.utf8.count))
+            bytes.append(contentsOf: label.utf8)
+        }
+        return bytes + [0, 0, 1, 0, 1]
+    }
+
     static func parseResponse(
         _ data: Data,
         transactionID: UInt16,
