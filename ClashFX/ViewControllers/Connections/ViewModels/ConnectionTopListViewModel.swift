@@ -58,6 +58,17 @@ class ConnectionTopListViewModel {
         }
     }
 
+    /// The program behind a row, with the ids of all its rows.
+    func program(atRow row: Int) -> (key: String, ids: Set<String>)? {
+        guard connections.indices.contains(row),
+              let key = ConnectionUsage.programKey(connections[row].metadata.processPath)
+        else { return nil }
+        let ids = fullConnections
+            .filter { ConnectionUsage.programKey($0.metadata.processPath) == key }
+            .map(\.id)
+        return (key, Set(ids))
+    }
+
     private func updateData(applyDebounce: Bool = false) {
         let current = Date()
         if applyDebounce, current.timeIntervalSince(updateDebounceDate) < 0.2 {

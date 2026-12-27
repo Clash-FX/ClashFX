@@ -930,3 +930,12 @@
 "This subscription sets its own resolver for proxy node host names:\n%@\n\nReplace it with public DNS (%@)? If that resolver returns empty answers, every node stops connecting." = "Эта подписка задаёт собственный резолвер для имён прокси-узлов:\n%@\n\nЗаменить его публичным DNS (%@)? Если резолвер вернёт пустые ответы, все узлы перестанут подключаться.";
 "Use Public DNS" = "Использовать публичный DNS";
 "Keep Subscription DNS" = "Оставить DNS подписки";
+"Alert When Connections Exceed" = "Предупреждать, если соединений больше";
+"Notifies you when the total stays above this number, naming the busiest program. Nothing is disconnected automatically." = "Уведомляет, если общее число долго превышает это значение, и называет самую активную программу. Ничего не отключается автоматически.";
+"Too many connections: %d" = "Слишком много соединений: %d";
+"%@ has %d connections: %@" = "У %@ соединений: %d — %@";
+"Disconnect This Program…" = "Отключить эту программу…";
+"%@ has no open connections." = "У %@ нет открытых соединений.";
+"Disconnect %d connections of %@?" = "Отключить соединения программы %2$@ (%1$d)?";
+"Only this program is affected. Its downloads, calls or games may be interrupted." = "Затронута только эта программа. Её загрузки, звонки или игры могут прерваться.";
+"Disconnect" = "Отключить";

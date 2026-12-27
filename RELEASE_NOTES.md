@@ -1,3 +1,23 @@
+## ClashFX 1.1.12.3 (Lab)
+
+### 中文
+
+- 新增连接数告警：同时打开的连接持续超过上限（默认 500，可改可关）时发一次通知，写明是哪个程序、连到哪里、各有多少条。同一程序 10 分钟内不重复提醒。
+- 通知和连接面板新增“断开这个程序的连接”，只断开选中的程序，断开前显示数量。默认只提醒，不会自动断开或限速。
+- 连接的一端已经关闭、另一端迟迟不关时，如果 60 秒内两个方向都没有数据，内核现在会主动断开，避免代理节点上长期堆积无用会话。两端都还开着的连接不受影响。
+
+本版本为实验性 Lab。告警的实际通知、增强模式下的程序识别尚未做实机验证。上述内核改动能否减少服务商统计到的会话数，也尚未验证。
+
+### English
+
+- Added a connection alert: when open connections stay above a limit (500 by default, adjustable or off), a notification names the program, where it connects and how many. It does not repeat for the same program within 10 minutes.
+- The notification and the connections panel can disconnect one program's connections, showing the count first. Nothing is disconnected or throttled automatically.
+- When one end of a connection has closed and the other has not, the core now drops it after 60 seconds without data in either direction, so unused sessions do not pile up on the proxy node. Connections with both ends open are unaffected.
+
+This is an experimental Lab build. The real notification and program identification in enhanced mode have not been verified on a device, nor has the effect on a provider's session count.
+
+---
+
 ## ClashFX 1.1.12.2 (Lab)
 
 ### 中文

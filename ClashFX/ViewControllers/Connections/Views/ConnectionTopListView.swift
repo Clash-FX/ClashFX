@@ -19,6 +19,7 @@ class ConnectionTopListView: NSView {
     }()
 
     let closeConnectionMenuItem = NSMenuItem()
+    let disconnectProgramMenuItem = NSMenuItem()
 
     init(viewModel: ConnectionTopListViewModel) {
         self.viewModel = viewModel
@@ -63,6 +64,10 @@ class ConnectionTopListView: NSView {
         tableView.menu = NSMenu()
         tableView.menu?.autoenablesItems = false
         tableView.menu?.addItem(closeConnectionMenuItem)
+        disconnectProgramMenuItem.title = NSLocalizedString("Disconnect This Program…", comment: "")
+        disconnectProgramMenuItem.target = self
+        disconnectProgramMenuItem.action = #selector(actionDisconnectProgram)
+        tableView.menu?.addItem(disconnectProgramMenuItem)
         tableView.menu?.delegate = self
 
         viewModel.onReloadTable = { [weak self] in
@@ -82,9 +87,18 @@ class ConnectionTopListView: NSView {
 }
 
 @available(macOS 10.15, *)
+extension ConnectionTopListView {
+    @objc func actionDisconnectProgram() {
+        guard let target = viewModel.program(atRow: tableView.clickedRow) else { return }
+        ConnectionAlertService.shared.confirmDisconnect(programKey: target.key, knownIDs: target.ids)
+    }
+}
+
+@available(macOS 10.15, *)
 extension ConnectionTopListView: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         closeConnectionMenuItem.isEnabled = !tableView.selectedRowIndexes.isEmpty
+        disconnectProgramMenuItem.isEnabled = viewModel.program(atRow: tableView.clickedRow) != nil
     }
 }
 

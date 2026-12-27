@@ -930,3 +930,12 @@
 "This subscription sets its own resolver for proxy node host names:\n%@\n\nReplace it with public DNS (%@)? If that resolver returns empty answers, every node stops connecting." = "この購読はプロキシノードのホスト名に独自のリゾルバを指定しています：\n%@\n\n公開 DNS（%@）に置き換えますか？そのリゾルバが空の応答を返すと、すべてのノードに接続できなくなります。";
 "Use Public DNS" = "公開 DNS を使う";
 "Keep Subscription DNS" = "購読の DNS を維持";
+"Alert When Connections Exceed" = "接続数がこの値を超えたら通知";
+"Notifies you when the total stays above this number, naming the busiest program. Nothing is disconnected automatically." = "接続の合計がこの値を超え続けると、最も多いプログラムを通知します。接続が自動で切断されることはありません。";
+"Too many connections: %d" = "接続数が多すぎます: %d";
+"%@ has %d connections: %@" = "%@ の接続は %d 件: %@";
+"Disconnect This Program…" = "このプログラムの接続を切断…";
+"%@ has no open connections." = "%@ に開いている接続はありません。";
+"Disconnect %d connections of %@?" = "%2$@ の接続 %1$d 件を切断しますか？";
+"Only this program is affected. Its downloads, calls or games may be interrupted." = "影響を受けるのはこのプログラムだけです。ダウンロード、通話、ゲームが中断される可能性があります。";
+"Disconnect" = "切断";
