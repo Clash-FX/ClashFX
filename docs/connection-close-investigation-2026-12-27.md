@@ -51,15 +51,17 @@ time window. Which of these applies is unknown:
 The application log from the time of the incident had already rotated away.
 Hysteria2, TUIC and REALITY were not tested.
 
-## Possible fix (not applied)
+## Fix (applied after the investigation)
 
-Add an idle timeout for a half-closed relay: after one direction ends, give the
-other a read deadline that is refreshed whenever data arrives, and close when it
-expires (Xray does something similar with `uplinkOnly` / `downlinkOnly`). It
-would go in a core source overlay. The risk is cutting off a server that pauses
-for longer than the timeout after the client has finished sending, so the value
-should be generous (for example 60 s) and it needs its own tests. This changes
-traffic behaviour for every connection and should be decided separately.
+`ClashFX/goClash/core_half_close_overlay.py`: once one direction of a tunnelled
+TCP relay has ended, both sides are closed after 60 s without a byte in either
+direction (Xray does something similar with `uplinkOnly` / `downlinkOnly`).
+Activity is read from the tracker's traffic totals, so the data path is not
+wrapped. A relay with both directions open is never touched. The accepted risk:
+a server that stays silent for more than 60 s after the program has finished
+sending is now cut off. UDP and the other users of `Relay` are unchanged.
+
+The results table above is for the stock core.
 
 ## Cost of the connection alert
 

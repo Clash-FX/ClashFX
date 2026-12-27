@@ -6,6 +6,7 @@ Runs two mihomo processes (core and "node") and two target servers, all on
 changes. Results: docs/connection-close-investigation-2026-12-27.md
 
 Usage: experiment-connection-close.py /path/to/mihomo   (needs openssl and lsof)
+HOLD=200 SAMPLES=5,45,90 shows the ClashFX half-close limit taking effect.
 """
 import socket, threading, time, subprocess, json, urllib.request, sys, struct, os, tempfile, concurrent.futures as cf
 MIHOMO=os.path.abspath(sys.argv[1])
@@ -13,7 +14,8 @@ S=os.path.realpath(tempfile.mkdtemp(prefix="connection-close-"))
 subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-keyout",S+"/key.pem","-out",S+"/cert.pem","-days","1","-subj","/CN=localhost"],check=True,capture_output=True)
 B=42100
 TARGET_POLITE, TARGET_HOLD = B+1, B+2
-HOLD=40  # seconds a "holding" target keeps a half-closed connection
+HOLD=int(os.environ.get("HOLD","40"))  # seconds a "holding" target keeps a half-closed connection
+SAMPLES=[int(x) for x in os.environ.get("SAMPLES","1,5,20,50").split(",")]
 NODES={"ss":B+11,"vmess":B+12,"vmess-ws":B+13,"trojan":B+14}
 target_open={TARGET_POLITE:0,TARGET_HOLD:0}; lk=threading.Lock()
 
@@ -108,7 +110,7 @@ def main():
     ncfg,uid=node_cfg(); procs=[start("node",ncfg)]
     try:
         for p in NODES.values(): wait(p)
-        for node in ["ss","vmess","vmess-ws","trojan","ss+smux"]:
+        for node in os.environ.get("NODES","ss,vmess,vmess-ws,trojan,ss+smux").split(","):
             core=start("core",core_cfg(node,uid)); procs.append(core); wait(B+30); wait(B+31)
             for label,port,rst in [("server closes on FIN / client FIN",TARGET_POLITE,False),
                                    ("server holds after FIN / client FIN",TARGET_HOLD,False),
@@ -116,7 +118,7 @@ def main():
                 t0=time.time()
                 with cf.ThreadPoolExecutor(20) as ex: list(ex.map(lambda _:client(port,rst),range(400)))
                 took=time.time()-t0; end=time.time(); row=[]
-                for at in (1,5,20,50):
+                for at in SAMPLES:
                     time.sleep(max(0,end+at-time.time()))
                     ln=node_links(core.pid,NODES[node.split('+')[0]])
                     row.append(f"t+{at}s: tracked={tracked()} tcp_to_node={ln} target_open={target_open[port]}")
