@@ -6,6 +6,25 @@
     <description>Most recent ClashFX updates</description>
     <language>en</language>
     <item>
+  <title>Version 1.1.12.3 (Lab)</title>
+  <description><![CDATA[
+    <h2>ClashFX v1.1.12.3 (Lab)</h2><h3>中文</h3><ul><li>新增连接数告警：同时打开的连接持续超过上限（默认 500，可改可关）时发一次通知，写明是哪个程序、连到哪里、各有多少条。同一程序 10 分钟内不重复提醒。</li><li>通知和连接面板新增“断开这个程序的连接”，只断开选中的程序，断开前显示数量。默认只提醒，不会自动断开或限速。</li><li>连接的一端已经关闭、另一端迟迟不关时，如果 60 秒内两个方向都没有数据，内核现在会主动断开，避免代理节点上长期堆积无用会话。两端都还开着的连接不受影响。</li></ul><h3>English</h3><ul><li>Added a connection alert: when open connections stay above a limit (500 by default, adjustable or off), a notification names the program, where it connects and how many. It does not repeat for the same program within 10 minutes.</li><li>The notification and the connections panel can disconnect one program's connections, showing the count first. Nothing is disconnected or throttled automatically.</li><li>When one end of a connection has closed and the other has not, the core now drops it after 60 seconds without data in either direction, so unused sessions do not pile up on the proxy node. Connections with both ends open are unaffected.</li></ul>
+  ]]></description>
+  <pubDate>Sun, 27 Dec 2026 08:45:17 +0000</pubDate>
+  <sparkle:version>1001012003</sparkle:version>
+  <sparkle:shortVersionString>1.1.12.3</sparkle:shortVersionString>
+            <sparkle:channel>lab</sparkle:channel>
+          <sparkle:minimumSystemVersion>10.15</sparkle:minimumSystemVersion>
+  <enclosure
+    url="https://github.com/Clash-FX/ClashFX/releases/download/1.1.12.3/ClashFX.dmg"
+    sparkle:version="1001012003"
+    sparkle:shortVersionString="1.1.12.3"
+    sparkle:edSignature="qv7x2+2Rldc96hKekx2Vo+WPLTJ7Aj/ceGoA4zpS+b+5yuhqyD11BT297bjQhI6bVIbPX3yLpx5XxswrrQFCDQ=="
+    length="144462835"
+    type="application/x-apple-diskimage"
+  />
+</item>
+    <item>
   <title>Version 1.1.12.2 (Lab)</title>
   <description><![CDATA[
     <h2>ClashFX v1.1.12.2 (Lab)</h2><h3>中文</h3><ul><li>内置 Mihomo 升级到 v1.19.34，支持 OpenVPN 出站配置。</li><li>修复在代理组子菜单点击「重测失败节点」时菜单自动关闭的问题。重测结果会直接更新在当前菜单中。</li></ul><h3>English</h3><ul><li>Updated bundled Mihomo to v1.19.34, adding support for OpenVPN outbounds.</li><li>Fixed Retry failed nodes so the open proxy group submenu stays visible and shows updated results.</li></ul>
