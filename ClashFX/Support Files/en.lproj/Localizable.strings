@@ -948,3 +948,12 @@
 "This subscription sets its own resolver for proxy node host names:\n%@\n\nReplace it with public DNS (%@)? If that resolver returns empty answers, every node stops connecting." = "This subscription sets its own resolver for proxy node host names:\n%@\n\nReplace it with public DNS (%@)? If that resolver returns empty answers, every node stops connecting.";
 "Use Public DNS" = "Use Public DNS";
 "Keep Subscription DNS" = "Keep Subscription DNS";
+"Alert When Connections Exceed" = "Alert When Connections Exceed";
+"Notifies you when the total stays above this number, naming the busiest program. Nothing is disconnected automatically." = "Notifies you when the total stays above this number, naming the busiest program. Nothing is disconnected automatically.";
+"Too many connections: %d" = "Too many connections: %d";
+"%@ has %d connections: %@" = "%@ has %d connections: %@";
+"Disconnect This Program…" = "Disconnect This Program…";
+"%@ has no open connections." = "%@ has no open connections.";
+"Disconnect %d connections of %@?" = "Disconnect %d connections of %@?";
+"Only this program is affected. Its downloads, calls or games may be interrupted." = "Only this program is affected. Its downloads, calls or games may be interrupted.";
+"Disconnect" = "Disconnect";

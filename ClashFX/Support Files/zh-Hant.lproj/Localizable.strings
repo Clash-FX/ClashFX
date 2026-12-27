@@ -945,3 +945,12 @@
 "This subscription sets its own resolver for proxy node host names:\n%@\n\nReplace it with public DNS (%@)? If that resolver returns empty answers, every node stops connecting." = "此訂閱為代理節點網域設定了自己的解析器：\n%@\n\n是否取代為公共 DNS（%@）？如果該解析器回傳空答案，所有節點都會連不上。";
 "Use Public DNS" = "使用公共 DNS";
 "Keep Subscription DNS" = "保留訂閱的 DNS";
+"Alert When Connections Exceed" = "連線數超過此值時提醒";
+"Notifies you when the total stays above this number, naming the busiest program. Nothing is disconnected automatically." = "連線總數持續超過此值時傳送通知，並指出占用最多的程式。不會自動中斷任何連線。";
+"Too many connections: %d" = "連線數過多：%d";
+"%@ has %d connections: %@" = "%@ 有 %d 條連線：%@";
+"Disconnect This Program…" = "中斷這個程式的連線…";
+"%@ has no open connections." = "%@ 目前沒有開啟中的連線。";
+"Disconnect %d connections of %@?" = "要中斷 %2$@ 的 %1$d 條連線嗎？";
+"Only this program is affected. Its downloads, calls or games may be interrupted." = "只影響這個程式，它的下載、會議或遊戲可能會中斷。";
+"Disconnect" = "中斷連線";

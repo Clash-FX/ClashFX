@@ -1879,6 +1879,58 @@ extension ApiRequest {
         req("/connections/\(id)", method: .delete).response { _ in }
     }
 
+    private struct ConnectionRecordsSnapshot: Decodable {
+        struct Item: Decodable {
+            struct Metadata: Decodable {
+                let processPath: String?
+                let sourceIP: String
+                let sourcePort: String
+                let host: String
+                let destinationIP: String
+            }
+
+            let id: String
+            let metadata: Metadata
+        }
+
+        /// The core sends null when nothing is open.
+        let connections: [Item]?
+    }
+
+    private static let connectionRecordsQueue = DispatchQueue(label: "com.clashfx.connection-records",
+                                                              qos: .utility)
+
+    static func getConnectionRecords(completeHandler: @escaping ([ConnectionRecord]?) -> Void) {
+        req("/connections").responseDecodable(of: ConnectionRecordsSnapshot.self,
+                                              queue: connectionRecordsQueue) { resp in
+            let records = (try? resp.result.get()).map { snapshot in
+                (snapshot.connections ?? []).map {
+                    let data = $0.metadata
+                    return ConnectionRecord(id: $0.id,
+                                            processPath: data.processPath ?? "",
+                                            sourceIP: data.sourceIP,
+                                            sourcePort: data.sourcePort,
+                                            host: data.host.isEmpty ? data.destinationIP : data.host)
+                }
+            }
+            DispatchQueue.main.async { completeHandler(records) }
+        }
+    }
+
+    /// A few at a time: thousands of requests queued at once would time out.
+    static func closeConnections(_ ids: [String], startingAt index: Int = 0) {
+        guard index < ids.count else { return }
+        let batch = ids[index ..< min(index + 16, ids.count)]
+        let group = DispatchGroup()
+        for id in batch {
+            group.enter()
+            req("/connections/\(id)", method: .delete).response { _ in group.leave() }
+        }
+        group.notify(queue: .main) {
+            closeConnections(ids, startingAt: batch.endIndex)
+        }
+    }
+
     // The embedded core closes connections one by one, and a stalled peer can
     // hold each close. Keep that off the main thread (issue #271).
     private static let closeConnectionsQueue = DispatchQueue(label: "com.clashfx.close-connections",

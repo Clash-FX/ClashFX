@@ -46,6 +46,7 @@ class GeneralSettingViewController: NSViewController {
         installProxyMenuDisplayToggle()
         installNodeResolutionWatchdogToggle()
         installNodeHostnameDNSToggle()
+        installConnectionAlertSettings()
         speedTestUrlField.stringValue = Settings.benchMarkUrl
         speedTestUrlField.placeholderString = Settings.defaultBenchmarkUrl
         benchmarkURLSaveButton.title = NSLocalizedString("Save", comment: "")
@@ -318,6 +319,12 @@ class GeneralSettingViewController: NSViewController {
         applicationSettingsStack.addArrangedSubview(container)
         container.widthAnchor.constraint(equalTo: applicationSettingsStack.widthAnchor).isActive = true
         hint.widthAnchor.constraint(equalTo: container.widthAnchor).isActive = true
+    }
+
+    private func installConnectionAlertSettings() {
+        let view = ConnectionAlertSettingsView()
+        applicationSettingsStack.addArrangedSubview(view)
+        view.widthAnchor.constraint(equalTo: applicationSettingsStack.widthAnchor).isActive = true
     }
 
     @objc private func toggleNodeHostnameDNS(_ sender: NSButton) {

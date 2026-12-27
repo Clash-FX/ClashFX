@@ -36,6 +36,12 @@ enum Settings {
     @UserDefault("disableNoti", defaultValue: false)
     static var disableNoti: Bool
 
+    @UserDefault("connectionAlertEnabled", defaultValue: true)
+    static var connectionAlertEnabled: Bool
+
+    @UserDefault("connectionAlertLimit", defaultValue: ConnectionAlertPolicy.defaultLimit)
+    static var connectionAlertLimit: Int
+
     @UserDefault("configAutoUpdateInterval", defaultValue: 48 * 60 * 60)
     static var configAutoUpdateInterval: TimeInterval
 

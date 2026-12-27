@@ -986,3 +986,12 @@
 "This subscription sets its own resolver for proxy node host names:\n%@\n\nReplace it with public DNS (%@)? If that resolver returns empty answers, every node stops connecting." = "此订阅为代理节点域名设置了自己的解析器：\n%@\n\n是否替换为公共 DNS（%@）？如果该解析器返回空答案，所有节点都会连不上。";
 "Use Public DNS" = "使用公共 DNS";
 "Keep Subscription DNS" = "保留订阅的 DNS";
+"Alert When Connections Exceed" = "连接数超过此值时提醒";
+"Notifies you when the total stays above this number, naming the busiest program. Nothing is disconnected automatically." = "连接总数持续超过该值时发通知，并指出占用最多的程序。不会自动断开任何连接。";
+"Too many connections: %d" = "连接数过多：%d";
+"%@ has %d connections: %@" = "%@ 有 %d 条连接：%@";
+"Disconnect This Program…" = "断开这个程序的连接…";
+"%@ has no open connections." = "%@ 当前没有打开的连接。";
+"Disconnect %d connections of %@?" = "断开 %2$@ 的 %1$d 条连接？";
+"Only this program is affected. Its downloads, calls or games may be interrupted." = "只影响这个程序，它的下载、会议或游戏可能会中断。";
+"Disconnect" = "断开";

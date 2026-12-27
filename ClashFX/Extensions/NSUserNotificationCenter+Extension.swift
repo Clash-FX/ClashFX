@@ -155,8 +155,16 @@ class UserNotificationCenterDelegate: NSObject, NSUserNotificationCenterDelegate
 
     @available(macOS 10.14, *)
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        if let identifier = response.notification.request.content.userInfo["identifier"] as? String {
+        let userInfo = response.notification.request.content.userInfo
+        if let identifier = userInfo["identifier"] as? String {
             handleNotificationActive(with: identifier)
+        }
+        // Both the button and a click on the notification ask before closing.
+        if let key = userInfo[ConnectionAlertService.programKeyInfo] as? String,
+           response.actionIdentifier != UNNotificationDismissActionIdentifier {
+            DispatchQueue.main.async {
+                ConnectionAlertService.shared.confirmDisconnect(programKey: key)
+            }
         }
         center.removeAllDeliveredNotifications()
         completionHandler()
